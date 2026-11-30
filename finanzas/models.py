@@ -6,6 +6,8 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
+from family_finance.image_utils import comprimir_si_es_nuevo
+
 
 class Categoria(models.Model):
     """Categoría de ingreso o egreso (Sueldo, Mercado, Luz, Otros, etc.)."""
@@ -66,6 +68,7 @@ class Movimiento(models.Model):
         self.anio = anio_iso
         self.semana_iso = semana_iso
         self.tipo = self.categoria.tipo
+        comprimir_si_es_nuevo(self, "recibo")
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:

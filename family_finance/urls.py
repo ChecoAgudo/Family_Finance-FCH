@@ -13,7 +13,7 @@ urlpatterns = [
     path("accounts/", include("django.contrib.auth.urls")),
     path("", views.home, name="dashboard"),
     path("solo-admin/", views.solo_admin_demo, name="solo_admin_demo"),
-    # Las rutas de finanzas, servicios e inversiones se agregan en la Fase 3.
+    path("finanzas/", include("finanzas.urls")),
 ]
 
 if settings.DEBUG:

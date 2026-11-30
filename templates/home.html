@@ -22,8 +22,13 @@
       Esta pantalla solo confirma que el login y los permisos funcionan.
     </p>
 
+    <a href="{% url 'finanzas:movimiento_list' %}"
+       class="block text-center mt-4 bg-indigo-600 text-white rounded-lg py-2.5 text-sm font-medium">
+      Ver movimientos / Registrar gasto
+    </a>
+
     <a href="{% url 'solo_admin_demo' %}"
-       class="block text-center mt-4 text-sm text-indigo-600 underline">
+       class="block text-center mt-3 text-sm text-indigo-600 underline">
       Probar vista exclusiva de Administrador
     </a>
 
