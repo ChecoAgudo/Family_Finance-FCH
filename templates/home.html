@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Inicio{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto px-4 py-8">
+  <div class="bg-white rounded-2xl shadow-sm p-6">
+    <h1 class="text-lg font-semibold text-gray-800">Hola, {{ user.first_name|default:user.username }}</h1>
+    <p class="text-sm text-gray-500 mt-1">Rol: {{ user.get_rol_display }}</p>
+
+    <div class="mt-6 grid grid-cols-2 gap-3 text-sm">
+      <div class="bg-indigo-50 rounded-xl p-3">
+        <p class="text-gray-500">Saldo familiar</p>
+        <p class="text-lg font-semibold text-indigo-700">Bs. --</p>
+      </div>
+      <div class="bg-green-50 rounded-xl p-3">
+        <p class="text-gray-500">Esta semana</p>
+        <p class="text-lg font-semibold text-green-700">Bs. --</p>
+      </div>
+    </div>
+
+    <p class="text-xs text-gray-400 mt-6">
+      El dashboard real con tarjetas y gráficos llega en la Fase 5.
+      Esta pantalla solo confirma que el login y los permisos funcionan.
+    </p>
+
+    <a href="{% url 'solo_admin_demo' %}"
+       class="block text-center mt-4 text-sm text-indigo-600 underline">
+      Probar vista exclusiva de Administrador
+    </a>
+
+    {% if user.es_admin %}
+      <a href="{% url 'admin:index' %}"
+         class="block text-center mt-2 text-xs text-gray-500 underline">
+        Panel de administración
+      </a>
+    {% endif %}
+
+    <form method="post" action="{% url 'logout' %}" class="mt-6">
+      {% csrf_token %}
+      <button type="submit" class="w-full border border-gray-300 rounded-lg py-2 text-sm text-gray-600">
+        Cerrar sesión
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

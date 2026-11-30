@@ -1,0 +1,18 @@
+# --- Core ---
+Django>=5.0,<5.1
+python-decouple>=3.8          # Manejo de variables de entorno (.env)
+
+# --- Base de datos ---
+dj-database-url>=2.2          # Parseo de DATABASE_URL para migrar SQLite -> PostgreSQL
+psycopg2-binary>=2.9          # Driver PostgreSQL (Neon / Supabase en producción)
+
+# --- Imágenes y recibos ---
+Pillow>=10.4                  # Compresión/validación de imágenes (recibos, comprobantes)
+
+# --- Almacenamiento en la nube (Fase 5) ---
+cloudinary>=1.41
+django-cloudinary-storage>=0.3.0
+
+# --- Utilidades de desarrollo ---
+django-widget-tweaks>=1.5     # Clases Tailwind/Bootstrap en formularios sin romper MVT
+whitenoise>=6.7                # Servir estáticos en producción sin dependencias extra

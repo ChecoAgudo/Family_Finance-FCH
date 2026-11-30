@@ -1,0 +1,101 @@
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models
+from django.db.models import Sum
+from django.utils import timezone
+
+
+class Categoria(models.Model):
+    """Categoría de ingreso o egreso (Sueldo, Mercado, Luz, Otros, etc.)."""
+
+    class Tipo(models.TextChoices):
+        INGRESO = "INGRESO", "Ingreso"
+        EGRESO = "EGRESO", "Egreso"
+
+    nombre = models.CharField(max_length=60, unique=True)
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    icono = models.CharField(
+        max_length=40, blank=True,
+        help_text="Nombre de ícono para el frontend (ej. 'shopping-cart').",
+    )
+    color = models.CharField(max_length=7, default="#4F46E5", help_text="Color HEX usado en los gráficos Chart.js")
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name_plural = "Categorías"
+        ordering = ["tipo", "nombre"]
+
+    def __str__(self) -> str:
+        return f"{self.nombre} ({self.get_tipo_display()})"
+
+
+class Movimiento(models.Model):
+    """
+    Ingreso o egreso registrado por un miembro de la familia.
+    El tipo y la semana/año ISO se derivan automáticamente de la categoría y la fecha.
+    """
+
+    categoria = models.ForeignKey(Categoria, on_delete=models.PROTECT, related_name="movimientos")
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="movimientos"
+    )
+    tipo = models.CharField(max_length=10, choices=Categoria.Tipo.choices, editable=False)
+    monto = models.DecimalField(
+        max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+    )
+    descripcion = models.CharField(max_length=255, blank=True)
+    fecha = models.DateField(default=timezone.localdate)
+    semana_iso = models.PositiveSmallIntegerField(editable=False)
+    anio = models.PositiveSmallIntegerField(editable=False)
+    recibo = models.ImageField(
+        upload_to="recibos/%Y/%m/", null=True, blank=True,
+        help_text="Foto del recibo/comprobante, comprimida automáticamente al guardar.",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-fecha", "-creado_en"]
+        indexes = [models.Index(fields=["anio", "semana_iso"])]
+        verbose_name = "Movimiento"
+        verbose_name_plural = "Movimientos"
+
+    def save(self, *args, **kwargs):
+        anio_iso, semana_iso, _ = self.fecha.isocalendar()
+        self.anio = anio_iso
+        self.semana_iso = semana_iso
+        self.tipo = self.categoria.tipo
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        signo = "+" if self.tipo == Categoria.Tipo.INGRESO else "-"
+        return f"{signo}{self.monto} · {self.categoria.nombre} ({self.fecha:%d/%m/%Y})"
+
+    # ---------------------------------------------------------------
+    # Propiedades y métodos de clase para el Dashboard (Fase 5)
+    # ---------------------------------------------------------------
+    @classmethod
+    def saldo_familiar(cls) -> Decimal:
+        """Saldo disponible = suma de ingresos - suma de egresos (histórico completo)."""
+        ingresos = cls.objects.filter(tipo=Categoria.Tipo.INGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
+        egresos = cls.objects.filter(tipo=Categoria.Tipo.EGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
+        return ingresos - egresos
+
+    @classmethod
+    def balance_semana(cls, anio: int, semana_iso: int) -> Decimal:
+        """Balance de una semana ISO específica (ingresos - egresos)."""
+        qs = cls.objects.filter(anio=anio, semana_iso=semana_iso)
+        ingresos = qs.filter(tipo=Categoria.Tipo.INGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
+        egresos = qs.filter(tipo=Categoria.Tipo.EGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
+        return ingresos - egresos
+
+    @classmethod
+    def total_por_tipo(cls, tipo: str, anio: int = None, mes: int = None) -> Decimal:
+        """Total de ingresos o egresos, opcionalmente filtrado por año/mes."""
+        qs = cls.objects.filter(tipo=tipo)
+        if anio:
+            qs = qs.filter(fecha__year=anio)
+        if mes:
+            qs = qs.filter(fecha__month=mes)
+        return qs.aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
