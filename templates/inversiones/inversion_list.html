@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Inversiones{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto px-4 py-6">
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="text-lg font-semibold text-gray-800">Inversiones / Ventas online</h1>
+    <a href="{% url 'dashboard' %}" class="text-sm text-indigo-600 underline">Inicio</a>
+  </div>
+
+  {% if user.es_admin %}
+    <a href="{% url 'inversiones:inversion_create' %}"
+       class="block text-center bg-indigo-600 text-white rounded-lg py-2.5 font-medium mb-4">
+      + Nuevo lote de inversión
+    </a>
+  {% endif %}
+
+  <div class="space-y-3">
+    {% for inv in inversiones %}
+      <a href="{% url 'inversiones:inversion_detail' inv.pk %}" class="block bg-white rounded-xl shadow-sm p-4">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-gray-800">{{ inv.nombre }}</p>
+          <span class="text-xs px-2 py-0.5 rounded-full {% if inv.ganancia_neta >= 0 %}bg-green-100 text-green-700{% else %}bg-red-100 text-red-700{% endif %}">
+            ROI {{ inv.roi_pct }}%
+          </span>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">Capital: Bs. {{ inv.capital_invertido }} · {{ inv.fecha_compra }}</p>
+        <p class="text-sm font-semibold mt-1 {% if inv.ganancia_neta >= 0 %}text-green-600{% else %}text-red-600{% endif %}">
+          Ganancia neta: Bs. {{ inv.ganancia_neta }}
+        </p>
+      </a>
+    {% empty %}
+      <p class="text-sm text-gray-400 text-center py-8">Todavía no hay inversiones registradas.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

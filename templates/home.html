@@ -26,6 +26,14 @@
        class="block text-center mt-4 bg-indigo-600 text-white rounded-lg py-2.5 text-sm font-medium">
       Ver movimientos / Registrar gasto
     </a>
+    <a href="{% url 'servicios:registro_list' %}"
+       class="block text-center mt-2 bg-white border border-gray-300 text-gray-700 rounded-lg py-2.5 text-sm font-medium">
+      Servicios básicos
+    </a>
+    <a href="{% url 'inversiones:inversion_list' %}"
+       class="block text-center mt-2 bg-white border border-gray-300 text-gray-700 rounded-lg py-2.5 text-sm font-medium">
+      Inversiones / Ventas online
+    </a>
 
     <a href="{% url 'solo_admin_demo' %}"
        class="block text-center mt-3 text-sm text-indigo-600 underline">

@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Sum
 
+from family_finance.image_utils import comprimir_si_es_nuevo
+
 
 class Inversion(models.Model):
     """
@@ -86,6 +88,10 @@ class GastoOperativo(models.Model):
         verbose_name = "Gasto Operativo"
         verbose_name_plural = "Gastos Operativos"
 
+    def save(self, *args, **kwargs):
+        comprimir_si_es_nuevo(self, "comprobante")
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return f"{self.concepto}: {self.monto}"
 
@@ -104,6 +110,10 @@ class Venta(models.Model):
         ordering = ["-fecha"]
         verbose_name = "Venta"
         verbose_name_plural = "Ventas"
+
+    def save(self, *args, **kwargs):
+        comprimir_si_es_nuevo(self, "comprobante")
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"Venta {self.cliente or 's/n'}: {self.monto} (x{self.cantidad})"

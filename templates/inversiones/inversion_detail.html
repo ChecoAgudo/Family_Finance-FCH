@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load widget_tweaks %}
+{% block title %}{{ inversion.nombre }}{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto px-4 py-6">
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="text-lg font-semibold text-gray-800">{{ inversion.nombre }}</h1>
+    <a href="{% url 'inversiones:inversion_list' %}" class="text-sm text-indigo-600 underline">Volver</a>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+    {% if inversion.descripcion %}<p class="text-sm text-gray-500 mb-3">{{ inversion.descripcion }}</p>{% endif %}
+    <div class="grid grid-cols-2 gap-3 text-sm">
+      <div>
+        <p class="text-gray-500">Capital invertido</p>
+        <p class="font-semibold text-gray-800">Bs. {{ inversion.capital_invertido }}</p>
+      </div>
+      <div>
+        <p class="text-gray-500">Gastos operativos</p>
+        <p class="font-semibold text-gray-800">Bs. {{ inversion.gastos_operativos_total }}</p>
+      </div>
+      <div>
+        <p class="text-gray-500">Ingresos por ventas</p>
+        <p class="font-semibold text-gray-800">Bs. {{ inversion.ingresos_ventas_total }}</p>
+      </div>
+      <div>
+        <p class="text-gray-500">ROI</p>
+        <p class="font-semibold {% if inversion.roi_pct >= 0 %}text-green-600{% else %}text-red-600{% endif %}">{{ inversion.roi_pct }}%</p>
+      </div>
+      <div>
+        <p class="text-gray-500">Ganancia neta</p>
+        <p class="font-semibold {% if inversion.ganancia_neta >= 0 %}text-green-600{% else %}text-red-600{% endif %}">Bs. {{ inversion.ganancia_neta }}</p>
+      </div>
+      <div>
+        <p class="text-gray-500">Margen</p>
+        <p class="font-semibold text-gray-800">{{ inversion.margen_ganancia_pct }}%</p>
+      </div>
+    </div>
+    <div class="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-3 text-sm">
+      <div>
+        <p class="text-gray-500">Capital de reinversión</p>
+        <p class="font-semibold text-indigo-700">Bs. {{ inversion.capital_reinversion }}</p>
+      </div>
+      <div>
+        <p class="text-gray-500">Ganancia libre (al presupuesto familiar)</p>
+        <p class="font-semibold text-blue-700">Bs. {{ inversion.ganancia_libre }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+    <p class="text-sm font-medium text-gray-700 mb-2">Gastos operativos</p>
+    <div class="space-y-2 mb-3">
+      {% for g in inversion.gastos.all %}
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-600">{{ g.concepto }} ({{ g.fecha }})</span>
+          <span class="font-medium text-gray-800">Bs. {{ g.monto }}</span>
+        </div>
+      {% empty %}
+        <p class="text-xs text-gray-400">Sin gastos registrados.</p>
+      {% endfor %}
+    </div>
+    <form method="post" action="{% url 'inversiones:gasto_create' inversion.pk %}" enctype="multipart/form-data" class="space-y-2 pt-2 border-t border-gray-100">
+      {% csrf_token %}
+      {% for field in gasto_form %}
+        {{ field|add_class:"w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" }}
+      {% endfor %}
+      <button type="submit" class="w-full bg-gray-800 text-white rounded-lg py-2 text-sm font-medium">+ Agregar gasto</button>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-4">
+    <p class="text-sm font-medium text-gray-700 mb-2">Ventas</p>
+    <div class="space-y-2 mb-3">
+      {% for v in inversion.ventas.all %}
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-600">{{ v.cliente|default:"s/n" }} ({{ v.fecha }})</span>
+          <span class="font-medium text-gray-800">Bs. {{ v.monto }} x{{ v.cantidad }}</span>
+        </div>
+      {% empty %}
+        <p class="text-xs text-gray-400">Sin ventas registradas.</p>
+      {% endfor %}
+    </div>
+    <form method="post" action="{% url 'inversiones:venta_create' inversion.pk %}" enctype="multipart/form-data" class="space-y-2 pt-2 border-t border-gray-100">
+      {% csrf_token %}
+      {% for field in venta_form %}
+        {{ field|add_class:"w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" }}
+      {% endfor %}
+      <button type="submit" class="w-full bg-indigo-600 text-white rounded-lg py-2 text-sm font-medium">+ Agregar venta</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

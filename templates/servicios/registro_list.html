@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Servicios básicos{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto px-4 py-6">
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="text-lg font-semibold text-gray-800">Servicios básicos</h1>
+    <a href="{% url 'dashboard' %}" class="text-sm text-indigo-600 underline">Inicio</a>
+  </div>
+
+  <a href="{% url 'servicios:registro_create' %}"
+     class="block text-center bg-indigo-600 text-white rounded-lg py-2.5 font-medium mb-4">
+    + Registrar servicio del mes
+  </a>
+
+  <div class="grid grid-cols-2 gap-3 mb-6">
+    {% for r in resumen %}
+      <div class="bg-white rounded-xl shadow-sm p-3">
+        <p class="text-xs text-gray-500">{{ r.etiqueta }}</p>
+        {% if r.ultimo %}
+          <p class="text-base font-semibold text-gray-800">Bs. {{ r.ultimo.monto }}</p>
+          <p class="text-xs text-gray-400">Promedio 3m: Bs. {{ r.promedio_3m|floatformat:2 }}</p>
+          {% if r.ultimo.alerta_subida %}
+            <p class="text-xs text-red-600 font-medium mt-1">⚠ Subió {{ r.ultimo.variacion_vs_promedio_3m }}%</p>
+          {% endif %}
+          <p class="text-xs text-gray-400">Bs. {{ r.ultimo.gasto_per_capita }} / persona</p>
+        {% else %}
+          <p class="text-xs text-gray-400">Sin registros aún</p>
+        {% endif %}
+        <a href="?tipo={{ r.tipo }}" class="text-xs text-indigo-500 underline">Ver historial</a>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if filtro_tipo %}
+    <div class="flex items-center justify-between mb-2">
+      <p class="text-sm font-medium text-gray-700">Historial filtrado</p>
+      <a href="?" class="text-xs text-indigo-500 underline">Quitar filtro</a>
+    </div>
+  {% endif %}
+
+  <div class="space-y-2">
+    {% for reg in registros %}
+      <div class="bg-white rounded-xl shadow-sm p-3 flex items-center justify-between">
+        <div>
+          <p class="text-sm font-medium text-gray-800">{{ reg.get_tipo_display }}</p>
+          <p class="text-xs text-gray-400">{{ reg.mes }}/{{ reg.anio }}</p>
+        </div>
+        <p class="text-sm font-semibold text-gray-800">Bs. {{ reg.monto }}</p>
+      </div>
+    {% empty %}
+      <p class="text-sm text-gray-400 text-center py-8">Todavía no hay registros de servicios.</p>
+    {% endfor %}
+  </div>
+
+  {% if is_paginated %}
+    <div class="flex justify-center gap-4 mt-4 text-sm">
+      {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}" class="text-indigo-600 underline">Anterior</a>{% endif %}
+      {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}" class="text-indigo-600 underline">Siguiente</a>{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

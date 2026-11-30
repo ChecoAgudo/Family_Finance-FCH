@@ -14,6 +14,8 @@ urlpatterns = [
     path("", views.home, name="dashboard"),
     path("solo-admin/", views.solo_admin_demo, name="solo_admin_demo"),
     path("finanzas/", include("finanzas.urls")),
+    path("servicios/", include("servicios.urls")),
+    path("inversiones/", include("inversiones.urls")),
 ]
 
 if settings.DEBUG:

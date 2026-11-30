@@ -3,6 +3,8 @@ from decimal import Decimal
 from django.db import models
 from django.db.models import Avg
 
+from family_finance.image_utils import comprimir_si_es_nuevo
+
 
 class TipoServicio(models.TextChoices):
     LUZ = "LUZ", "Luz"
@@ -39,6 +41,10 @@ class RegistroServicio(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["tipo", "mes", "anio"], name="unico_servicio_por_mes_anio")
         ]
+
+    def save(self, *args, **kwargs):
+        comprimir_si_es_nuevo(self, "comprobante")
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.get_tipo_display()} {self.mes:02d}/{self.anio}: {self.monto}"
