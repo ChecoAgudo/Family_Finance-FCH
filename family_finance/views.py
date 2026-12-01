@@ -1,19 +1,97 @@
+import json
+from calendar import month_abbr
+
 from django.contrib.auth.decorators import login_required
+from django.db.models import Sum
 from django.http import HttpResponse
 from django.shortcuts import render
+from django.utils import timezone
 
 from accounts.decorators import rol_requerido
 from accounts.models import Usuario
+from finanzas.models import Categoria, Movimiento
+from inversiones.models import Inversion
+from servicios.models import RegistroServicio, TipoServicio
+
+
+def _ultimos_n_meses(n=6):
+    """Devuelve [(año, mes), ...] de los últimos n meses, terminando en el actual."""
+    hoy = timezone.localdate()
+    meses = []
+    anio, mes = hoy.year, hoy.month
+    for _ in range(n):
+        meses.append((anio, mes))
+        mes -= 1
+        if mes == 0:
+            mes = 12
+            anio -= 1
+    return list(reversed(meses))
 
 
 @login_required
-def home(request):
+def dashboard(request):
     """
-    Pantalla temporal post-login, solo para confirmar que la autenticación
-    y los permisos por rol funcionan. El dashboard real con tarjetas y
-    gráficos Chart.js se construye en la Fase 5.
+    Panel de control principal (Fase 5): tarjetas resumen + 3 gráficos
+    Chart.js, todos calculados a partir de los datos reales ya guardados
+    por los módulos de las fases 3 y 4.
     """
-    return render(request, "home.html")
+    hoy = timezone.localdate()
+    anio_iso, semana_iso, _ = hoy.isocalendar()
+
+    saldo_familiar = Movimiento.saldo_familiar()
+    ingresos_semana = (
+        Movimiento.objects.filter(tipo=Categoria.Tipo.INGRESO, anio=anio_iso, semana_iso=semana_iso)
+        .aggregate(t=Sum("monto"))["t"]
+        or 0
+    )
+    egresos_semana = (
+        Movimiento.objects.filter(tipo=Categoria.Tipo.EGRESO, anio=anio_iso, semana_iso=semana_iso)
+        .aggregate(t=Sum("monto"))["t"]
+        or 0
+    )
+    ganancia_ventas_online = sum(inv.ganancia_neta for inv in Inversion.objects.filter(activa=True))
+
+    meses = _ultimos_n_meses(6)
+    etiquetas_meses = [f"{month_abbr[m]} {y}" for y, m in meses]
+
+    ingresos_mensuales = [float(Movimiento.total_por_tipo(Categoria.Tipo.INGRESO, anio=y, mes=m)) for y, m in meses]
+    egresos_mensuales = [float(Movimiento.total_por_tipo(Categoria.Tipo.EGRESO, anio=y, mes=m)) for y, m in meses]
+
+    gastos_por_categoria = (
+        Movimiento.objects.filter(tipo=Categoria.Tipo.EGRESO)
+        .values("categoria__nombre", "categoria__color")
+        .annotate(total=Sum("monto"))
+        .order_by("-total")
+    )
+
+    # Línea de servicios básicos: Luz, Agua, Gas, Internet (Mercado va aparte, es flujo de caja).
+    tipos_linea = [t for t in TipoServicio.choices if t[0] != TipoServicio.MERCADO]
+    series_servicios = []
+    for valor, etiqueta in tipos_linea:
+        datos = []
+        for y, m in meses:
+            registro = RegistroServicio.objects.filter(tipo=valor, anio=y, mes=m).first()
+            datos.append(float(registro.monto) if registro else None)
+        series_servicios.append({"etiqueta": etiqueta, "datos": datos})
+
+    contexto = {
+        "saldo_familiar": saldo_familiar,
+        "ingresos_semana": ingresos_semana,
+        "egresos_semana": egresos_semana,
+        "ganancia_ventas_online": ganancia_ventas_online,
+        "chart_ingresos_egresos": json.dumps(
+            {"labels": etiquetas_meses, "ingresos": ingresos_mensuales, "egresos": egresos_mensuales}
+        ),
+        "chart_gastos_categoria": json.dumps(
+            {
+                "labels": [g["categoria__nombre"] for g in gastos_por_categoria],
+                "datos": [float(g["total"]) for g in gastos_por_categoria],
+                "colores": [g["categoria__color"] for g in gastos_por_categoria],
+            }
+        ),
+        "chart_servicios": json.dumps({"labels": etiquetas_meses, "series": series_servicios}),
+    }
+    return render(request, "dashboard.html", contexto)
 
 
 @rol_requerido(Usuario.Rol.ADMIN)

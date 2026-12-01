@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto px-4 py-6 space-y-4">
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-semibold text-gray-800">Hola, {{ user.first_name|default:user.username }}</h1>
+      <p class="text-xs text-gray-400">Rol: {{ user.get_rol_display }}</p>
+    </div>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button class="text-xs text-gray-500 underline">Salir</button>
+    </form>
+  </div>
+
+  <div class="grid grid-cols-2 gap-3 text-sm">
+    <div class="bg-indigo-50 rounded-xl p-3">
+      <p class="text-gray-500">Saldo familiar</p>
+      <p class="text-lg font-semibold text-indigo-700">Bs. {{ saldo_familiar }}</p>
+    </div>
+    <div class="bg-green-50 rounded-xl p-3">
+      <p class="text-gray-500">Ingresos semana</p>
+      <p class="text-lg font-semibold text-green-700">Bs. {{ ingresos_semana }}</p>
+    </div>
+    <div class="bg-red-50 rounded-xl p-3">
+      <p class="text-gray-500">Egresos semana</p>
+      <p class="text-lg font-semibold text-red-700">Bs. {{ egresos_semana }}</p>
+    </div>
+    <div class="bg-blue-50 rounded-xl p-3">
+      <p class="text-gray-500">Ganancia ventas online</p>
+      <p class="text-lg font-semibold text-blue-700">Bs. {{ ganancia_ventas_online }}</p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 gap-2 text-sm">
+    <a href="{% url 'finanzas:movimiento_list' %}" class="bg-white border border-gray-200 rounded-xl p-3 text-center">Movimientos</a>
+    <a href="{% url 'servicios:registro_list' %}" class="bg-white border border-gray-200 rounded-xl p-3 text-center">Servicios</a>
+    <a href="{% url 'inversiones:inversion_list' %}" class="bg-white border border-gray-200 rounded-xl p-3 text-center col-span-2">Inversiones / Ventas online</a>
+    {% if user.es_admin %}
+      <a href="{% url 'admin:index' %}" class="bg-white border border-gray-200 rounded-xl p-3 text-center col-span-2">Panel de administración</a>
+    {% endif %}
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-4">
+    <p class="text-sm font-medium text-gray-700 mb-2">Ingresos vs. egresos (6 meses)</p>
+    <canvas id="chartIngresosEgresos" height="200"></canvas>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-4">
+    <p class="text-sm font-medium text-gray-700 mb-2">Gastos por categoría</p>
+    <canvas id="chartGastosCategoria" height="200"></canvas>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-4">
+    <p class="text-sm font-medium text-gray-700 mb-2">Servicios básicos (6 meses)</p>
+    <canvas id="chartServicios" height="200"></canvas>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const dataIE = {{ chart_ingresos_egresos|safe }};
+  new Chart(document.getElementById('chartIngresosEgresos'), {
+    type: 'bar',
+    data: {
+      labels: dataIE.labels,
+      datasets: [
+        { label: 'Ingresos', data: dataIE.ingresos, backgroundColor: '#16A34A' },
+        { label: 'Egresos', data: dataIE.egresos, backgroundColor: '#DC2626' },
+      ],
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } },
+  });
+
+  const dataCat = {{ chart_gastos_categoria|safe }};
+  new Chart(document.getElementById('chartGastosCategoria'), {
+    type: 'doughnut',
+    data: {
+      labels: dataCat.labels,
+      datasets: [{ data: dataCat.datos, backgroundColor: dataCat.colores }],
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } },
+  });
+
+  const dataServ = {{ chart_servicios|safe }};
+  const coloresServicios = ['#EAB308', '#3B82F6', '#EF4444', '#8B5CF6'];
+  new Chart(document.getElementById('chartServicios'), {
+    type: 'line',
+    data: {
+      labels: dataServ.labels,
+      datasets: dataServ.series.map((s, i) => ({
+        label: s.etiqueta,
+        data: s.datos,
+        borderColor: coloresServicios[i % coloresServicios.length],
+        spanGaps: true,
+        tension: 0.3,
+      })),
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } },
+  });
+</script>
+{% endblock %}

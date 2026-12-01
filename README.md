@@ -1,93 +1,153 @@
 # Sistema Web de Administración Financiera Familiar e Inversiones
 
-## Fase 1 — Estructura, settings, modelos y seeds
+Proyecto completo en **5 fases**. Las 5 ya están construidas, probadas y entregadas en
+este repositorio. Cada fase quedó además como un **commit de git independiente**
+(ver sección "Cómo no perder tus cambios" más abajo) para que puedas revisar,
+modificar y probar cada una por separado sin perder tu propio trabajo.
 
-### Árbol de directorios entregado en esta fase
+## Mapa de las 5 fases
+
+| Fase | Qué agrega | Apps/archivos principales |
+|---|---|---|
+| **1** | Estructura del proyecto, modelos de base de datos, `settings.py`, seeds iniciales | `accounts`, `finanzas`, `servicios`, `inversiones` (solo `models.py`/`admin.py`) |
+| **2** | Login, permisos por rol (Admin/Familiar), panel de administración personalizado | `accounts/decorators.py`, `accounts/mixins.py`, `templates/registration/login.html` |
+| **3** | Registro de ingresos/egresos con foto de recibo (comprimida con Pillow) | `finanzas/forms.py`, `finanzas/views.py`, `templates/finanzas/` |
+| **4** | Servicios básicos con motor de promedios/alertas + Inversiones con ROI | `servicios/`, `inversiones/` (forms, views, urls, templates) |
+| **5** | Dashboard con gráficos Chart.js, acceso por Wi-Fi de casa, guía de despliegue | `family_finance/views.py` (`dashboard`), `templates/dashboard.html`, `README_DEPLOY.md` |
+
+### Fase 1 — Cimientos
+Diseño de base de datos completo: `Usuario` (con rol), `Categoria`/`Movimiento`
+(ingresos y egresos), `RegistroServicio` (Luz/Agua/Gas/Internet/Mercado),
+`Inversion`/`GastoOperativo`/`Venta`. Todas las fórmulas de negocio (saldo
+familiar, promedios, ROI) viven como `@property`/`classmethod` en los modelos,
+para que las fases siguientes solo las *usen*, nunca las reescriban.
+
+### Fase 2 — Seguridad
+`django.contrib.auth` + un campo `rol` propio. `accounts/mixins.py` y
+`accounts/decorators.py` son el mecanismo único de permisos que reutilizan
+TODAS las vistas de las fases 3 y 4 (`SoloAdminMixin`, `FamiliarOAdminMixin`,
+`@rol_requerido(...)`). Si en algún momento cambias una regla de permisos,
+es ahí donde se cambia, no vista por vista.
+
+### Fase 3 — Flujo de caja
+CRUD de `Movimiento` con `ModelForm` + `ClearableFileInput` con
+`capture="environment"` (abre la cámara del celular directo). La compresión
+de imágenes vive en `family_finance/image_utils.py` y se llama desde el
+`save()` del modelo — por eso las fases 4 y 5 no tuvieron que reimplementarla.
+
+### Fase 4 — Servicios e Inversiones
+Dos apps independientes, mismo patrón de siempre (`forms.py` + `views.py`
+con CBVs + `urls.py` con `app_name`). La vista de inversiones usa
+"nested forms": el detalle de un lote (`inversion_detail.html`) tiene dos
+formularios (`GastoOperativoForm`, `VentaForm`) que postean a sus propias
+URLs y vuelven al mismo detalle.
+
+### Fase 5 — Dashboard y salida a producción
+`dashboard()` en `family_finance/views.py` reemplaza la pantalla temporal de
+la Fase 2: agrega los datos reales de los 3 módulos anteriores y los sirve
+como JSON embebido para que Chart.js (vía CDN) dibuje las barras, la dona y
+las líneas. `README_DEPLOY.md` cubre Wi-Fi local, Render, Neon/Supabase y
+Cloudinary — son solo variables de entorno, el código ya está listo.
+
+---
+
+## Cómo probar cada fase por separado
+
+No necesitas copiar y pegar carpetas nunca más: el repo ya tiene el
+historial completo en git.
+
+```bash
+git log --oneline
+# <hash> Fase 5: dashboard con Chart.js, red local y guía de despliegue
+# <hash> Fase 4: módulo de Servicios Básicos y módulo de Inversiones/Ventas
+# <hash> Fase 3: registro de ingresos/egresos con foto de recibo
+# <hash> Fase 1 y 2: estructura inicial, modelos, login y permisos
+```
+
+- **Ver solo el código de una fase:** `git show <hash>` o `git show <hash> -- ruta/archivo.py`
+- **Volver temporalmente a cómo estaba el proyecto en una fase anterior** (para
+  probarlo tal cual, sin tus cambios posteriores): `git checkout <hash>` (y
+  `git checkout main` para volver a la versión completa).
+- **Ver qué cambió entre dos fases:** `git diff <hash_fase_a> <hash_fase_b>`
+
+## Cómo NO perder tus cambios (tu problema original)
+
+Lo que te estaba pasando: cada vez que te mandaba un zip nuevo y lo
+descomprimías encima de tu carpeta, se perdían tus propias modificaciones
+porque no había ningún sistema llevando el control de versiones. La
+solución no es que te siga mandando zips — es que **tú también uses git
+desde ahora**, tanto para tus cambios como para los míos:
+
+```bash
+# Después de descomprimir este zip (ya trae su propio historial de 5 commits):
+cd family_finance
+git log --oneline        # confirmas que ves las fases
+
+# Haces tus propios cambios, pruebas, y cuando algo te funciona:
+git add -A
+git commit -m "Ajusté el formulario de movimiento a mi gusto"
+
+# Si más adelante yo te doy código nuevo (una Fase 6, una corrección, etc.)
+# y quieres integrarlo sin perder lo tuyo, pégalo encima y simplemente:
+git status                # te muestra qué archivos cambiaron
+git diff                  # ves exactamente qué te estoy cambiando
+git add -A && git commit -m "Fase 6: lo que corresponda"
+```
+
+Con esto, **nunca más se sobreescribe nada sin que tú lo veas primero**:
+git te muestra el diff antes de que decidas aceptarlo, y siempre puedes
+volver a cualquier commit anterior si algo sale mal (`git checkout <hash>`).
+
+---
+
+## Árbol de directorios completo (las 5 fases)
 
 ```
 family_finance/
+├── .git/                          <- historial completo (un commit por fase)
 ├── manage.py
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
-├── README.md
-├── family_finance/              # Configuración del proyecto
-│   ├── __init__.py
+├── Procfile                       <- Fase 5 (Render)
+├── build.sh                       <- Fase 5 (Render)
+├── README.md                      <- este archivo
+├── README_DEPLOY.md               <- Fase 5: Wi-Fi local + Render + Neon/Supabase + Cloudinary
+├── family_finance/
 │   ├── settings.py
 │   ├── urls.py
-│   ├── wsgi.py
-│   └── asgi.py
-├── accounts/                     # Usuarios y roles (Admin / Familiar)
-│   ├── __init__.py
-│   ├── apps.py
-│   ├── models.py
-│   ├── admin.py
+│   ├── views.py                   <- dashboard (Fase 5) + vista solo-admin de prueba (Fase 2)
+│   ├── image_utils.py              <- compresión Pillow compartida (Fase 3)
+│   └── wsgi.py / asgi.py
+├── accounts/                      <- Usuario con rol (Fase 1), permisos (Fase 2)
+│   ├── models.py / admin.py / apps.py
+│   ├── decorators.py / mixins.py
 │   └── management/commands/seed_roles.py
-├── finanzas/                     # Flujo de caja: categorías, ingresos/egresos, recibos
-│   ├── __init__.py
-│   ├── apps.py
-│   ├── models.py
-│   ├── admin.py
+├── finanzas/                      <- Categoria/Movimiento (Fase 1), CRUD (Fase 3)
+│   ├── models.py / admin.py / forms.py / views.py / urls.py
 │   └── management/commands/seed_categorias.py
-├── servicios/                    # Servicios básicos del hogar + motor de promedios
-│   ├── __init__.py
-│   ├── apps.py
-│   ├── models.py
-│   └── admin.py
-├── inversiones/                  # Inversiones y ventas online: ROI, ganancia neta
-│   ├── __init__.py
-│   ├── apps.py
-│   ├── models.py
-│   └── admin.py
-├── templates/                    # Para Fase 3
-├── static/                       # Para Fase 3
-└── media/
-    └── recibos/
+├── servicios/                     <- RegistroServicio + promedios (Fase 1), CRUD (Fase 4)
+│   └── models.py / admin.py / forms.py / views.py / urls.py
+├── inversiones/                   <- Inversion/Gasto/Venta + ROI (Fase 1), CRUD (Fase 4)
+│   └── models.py / admin.py / forms.py / views.py / urls.py
+├── templates/
+│   ├── base.html, dashboard.html (Fase 5)
+│   ├── registration/login.html (Fase 2)
+│   └── finanzas/, servicios/, inversiones/ (Fase 3 y 4)
+└── media/recibos/
 ```
 
-### Comandos exactos para inicializar el proyecto
+## Comandos para arrancar desde cero
 
 ```bash
-# 1. Crear y activar entorno virtual
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
-
-# 2. Instalar dependencias
 pip install -r requirements.txt
-
-# 3. Variables de entorno
-cp .env.example .env            # luego edita SECRET_KEY, etc.
-
-# 4. Migraciones (SQLite por defecto)
-python manage.py makemigrations accounts finanzas servicios inversiones
+cp .env.example .env            # y edita SECRET_KEY
 python manage.py migrate
-
-# 5. Datos iniciales (rol Admin + categorías)
 python manage.py seed_roles
 python manage.py seed_categorias
-
-# 6. Superusuario para /admin/ (opcional si ya tienes el de seed_roles)
-python manage.py createsuperuser
-
-# 7. Levantar el servidor (accesible desde el Wi-Fi de casa en la Fase 5)
 python manage.py runserver 0.0.0.0:8000
 ```
 
-### Decisiones clave de esta fase
-
-- **Usuario personalizado (`accounts.Usuario`)** con campo `rol` (`ADMIN` / `FAMILIAR`) en vez de usar grupos de Django,
-  porque los permisos requeridos (eliminar registros, ver reportes completos) son binarios y específicos del dominio.
-- **`Decimal` en todos los montos** (nunca `float`), tal como pide la consigna, para evitar errores de redondeo en dinero.
-- **Semana/año ISO calculados automáticamente** (`Movimiento.semana_iso`, `.anio`) en el `save()`, para que el
-  "Saldo Disponible" semanal (Fase 2/5) se pueda agregar con un simple `filter(anio=..., semana_iso=...)`.
-- **Promedios de servicios básicos** resueltos con un `classmethod` (`RegistroServicio.promedio_mensual`) parametrizado
-  por número de meses (3/6/12), reutilizable desde el admin, las vistas y el futuro dashboard.
-- **ROI e Inversiones** resueltos como `@property` sobre el modelo `Inversion` (ganancia neta, margen %, ROI %,
-  capital de reinversión vs. ganancia libre), para que nunca se dupliquen fórmulas entre vistas y templates.
-- **`UniqueConstraint`** en `RegistroServicio` (tipo + mes + año) evita registrar el mismo servicio dos veces en el
-  mismo periodo por error.
-- Todas las apps quedan **desacopladas** (`accounts`, `finanzas`, `servicios`, `inversiones`) para que la Fase 2
-  (login/permisos) y la Fase 3 (vistas/templates) puedan avanzar app por app sin romper las demás.
-
-### Siguiente paso: Fase 2
-Sistema de login, permisos por rol (`Admin` vs `Familiar`) y panel de administración personalizado.
+Usuario administrador de prueba: `admin` / `CambiarEsta123!` (cámbiala apenas entres).

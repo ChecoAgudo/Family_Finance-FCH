@@ -16,3 +16,6 @@ django-cloudinary-storage>=0.3.0
 # --- Utilidades de desarrollo ---
 django-widget-tweaks>=1.5     # Clases Tailwind/Bootstrap en formularios sin romper MVT
 whitenoise>=6.7                # Servir estáticos en producción sin dependencias extra
+
+# --- Despliegue (Fase 5) ---
+gunicorn>=22.0                 # Servidor WSGI de producción (Render)
