@@ -58,10 +58,10 @@ historial completo en git.
 
 ```bash
 git log --oneline
-# <hash> Fase 5: dashboard con Chart.js, red local y guía de despliegue
-# <hash> Fase 4: módulo de Servicios Básicos y módulo de Inversiones/Ventas
-# <hash> Fase 3: registro de ingresos/egresos con foto de recibo
-# <hash> Fase 1 y 2: estructura inicial, modelos, login y permisos
+# 58a41f6 Fase 5: dashboard con Chart.js, acceso por Wi-Fi de casa y guía de despliegue
+# 09eac10 Fase 4: módulo de Servicios Básicos (promedios/alertas) y módulo de Inversiones/Ventas (ROI)
+# f0e6ac3 Fase 3: registro de ingresos/egresos con foto de recibo (compresión Pillow) y permisos
+# 9f1a128 Fase 1 y 2: estructura inicial, modelos, seeds, login y permisos por rol
 ```
 
 - **Ver solo el código de una fase:** `git show <hash>` o `git show <hash> -- ruta/archivo.py`
