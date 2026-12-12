@@ -1,25 +1,28 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DetailView, ListView
 
-from accounts.mixins import SoloAdminMixin
+from accounts.space_utils import espacio_actual
 
 from .forms import GastoOperativoForm, InversionForm, VentaForm
 from .models import GastoOperativo, Inversion, Venta
 
 
 class InversionListView(LoginRequiredMixin, ListView):
-    """Cualquier usuario logueado puede ver las inversiones y su rentabilidad."""
+    """Muestra las inversiones del espacio financiero activo."""
 
     model = Inversion
     template_name = "inversiones/inversion_list.html"
     context_object_name = "inversiones"
 
+    def get_queryset(self):
+        return super().get_queryset().filter(espacio=espacio_actual(self.request))
 
-class InversionCreateView(SoloAdminMixin, CreateView):
-    """Solo Admin abre nuevos lotes de inversión (regla de la consigna)."""
+
+class InversionCreateView(LoginRequiredMixin, CreateView):
+    """Cualquier miembro puede crear inversiones en el espacio activo."""
 
     model = Inversion
     form_class = InversionForm
@@ -28,6 +31,7 @@ class InversionCreateView(SoloAdminMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.responsable = self.request.user
+        form.instance.espacio = espacio_actual(self.request)
         messages.success(self.request, "Inversión registrada.")
         return super().form_valid(form)
 
@@ -36,6 +40,9 @@ class InversionDetailView(LoginRequiredMixin, DetailView):
     model = Inversion
     template_name = "inversiones/inversion_detail.html"
     context_object_name = "inversion"
+
+    def get_queryset(self):
+        return super().get_queryset().filter(espacio=espacio_actual(self.request))
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -50,7 +57,11 @@ class GastoOperativoCreateView(LoginRequiredMixin, CreateView):
     http_method_names = ["post"]
 
     def form_valid(self, form):
-        form.instance.inversion_id = self.kwargs["inversion_id"]
+        form.instance.inversion = get_object_or_404(
+            Inversion,
+            pk=self.kwargs["inversion_id"],
+            espacio=espacio_actual(self.request),
+        )
         messages.success(self.request, "Gasto operativo agregado.")
         return super().form_valid(form)
 
@@ -68,7 +79,11 @@ class VentaCreateView(LoginRequiredMixin, CreateView):
     http_method_names = ["post"]
 
     def form_valid(self, form):
-        form.instance.inversion_id = self.kwargs["inversion_id"]
+        form.instance.inversion = get_object_or_404(
+            Inversion,
+            pk=self.kwargs["inversion_id"],
+            espacio=espacio_actual(self.request),
+        )
         messages.success(self.request, "Venta registrada.")
         return super().form_valid(form)
 

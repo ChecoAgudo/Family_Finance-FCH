@@ -1,86 +1,51 @@
 {% extends "base.html" %}
-{% block title %}{% if user.es_admin %}Familia / Admin{% else %}Mi familia{% endif %} | Finanzas Hogar{% endblock %}
+{% block title %}{% if user.es_admin %}Administración{% else %}Mi cuenta{% endif %} | Finanzas Hogar{% endblock %}
 {% block content %}
 <div class="page">
   <header class="page-header">
     <div>
-      <div class="eyebrow">{% if user.es_admin %}Configuración del hogar{% else %}Espacio familiar{% endif %}</div>
-      <h1>{% if user.es_admin %}Familia / Administración{% else %}Mi familia{% endif %}</h1>
-      <p>{% if user.es_admin %}Accede a las herramientas de gestión disponibles para tu cuenta{% else %}Tu cuenta y accesos a las finanzas compartidas{% endif %}</p>
+      <div class="eyebrow">{% if user.es_admin %}Administración del sistema{% else %}Cuenta personal{% endif %}</div>
+      <h1>{% if user.es_admin %}Administración de cuentas{% else %}Mi cuenta{% endif %}</h1>
+      <p>Las finanzas personales y grupales se mantienen en espacios separados.</p>
     </div>
-    <span class="tag">{% if user.es_admin %}Administrador{% else %}Familiar{% endif %}</span>
+    <span class="tag">{{ user.get_rol_display }}</span>
   </header>
 
   <section class="surface family-profile">
     <span class="profile-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
     <div>
       <h2>{{ user.get_full_name|default:user.username }}</h2>
-      <p>Rol en el sistema: {{ user.get_rol_display }}</p>
+      <p>{{ user.email }}</p>
+    </div>
+  </section>
+
+  <section class="family-section">
+    <div class="section-heading"><div><h2>Finanzas compartidas</h2><p>Crea un grupo o administra tus espacios financieros.</p></div></div>
+    <div class="family-links">
+      <a class="surface family-link-card" href="{% url 'accounts:espacios' %}"><span class="family-link-icon">♧</span><span><strong>Espacios financieros</strong><small>Crear grupos, unirse y cambiar de espacio</small></span><span class="family-link-arrow">→</span></a>
     </div>
   </section>
 
   {% if user.es_admin %}
-    {% if not puede_administrar %}
-      <div class="message message-warning">
-        Tu cuenta tiene rol de Administrador, pero no tiene permisos de gestión asignados en el panel. Solicita acceso al administrador del sistema.
-      </div>
-    {% endif %}
-
     <section class="family-section">
       <div class="section-heading">
-        <div><h2>Gestión del hogar</h2><p>Las opciones se muestran según los permisos de tu cuenta</p></div>
+        <div><h2>Administración de usuarios</h2><p>Desactivar una cuenta conserva sus movimientos, servicios e inversiones.</p></div>
       </div>
       <div class="admin-tools-grid">
-        {% if user.is_staff and perms.accounts.view_usuario or user.is_staff and perms.accounts.change_usuario %}
-          <a class="surface admin-tool-card" href="{% url 'admin:accounts_usuario_changelist' %}">
-            <span class="admin-tool-icon">01</span><h3>Integrantes y roles</h3><p>Consulta y administra las cuentas familiares.</p><span class="admin-tool-link">Abrir gestión →</span>
-          </a>
-        {% else %}
-          <article class="surface admin-tool-card is-locked"><span class="admin-tool-icon">01</span><h3>Integrantes y roles</h3><p>Requiere permiso de usuarios en el panel.</p><span class="admin-tool-link">Acceso no habilitado</span></article>
-        {% endif %}
-
-        {% if user.is_staff and perms.finanzas.view_categoria or user.is_staff and perms.finanzas.change_categoria %}
-          <a class="surface admin-tool-card" href="{% url 'admin:finanzas_categoria_changelist' %}">
-            <span class="admin-tool-icon">02</span><h3>Categorías</h3><p>Gestiona las categorías disponibles para los movimientos.</p><span class="admin-tool-link">Abrir gestión →</span>
-          </a>
-        {% else %}
-          <article class="surface admin-tool-card is-locked"><span class="admin-tool-icon">02</span><h3>Categorías</h3><p>Requiere permiso de categorías en el panel.</p><span class="admin-tool-link">Acceso no habilitado</span></article>
-        {% endif %}
-
-        {% if user.is_staff and perms.finanzas.view_movimiento or user.is_staff and perms.finanzas.change_movimiento %}
-          <a class="surface admin-tool-card" href="{% url 'admin:finanzas_movimiento_changelist' %}">
-            <span class="admin-tool-icon">03</span><h3>Movimientos</h3><p>Consulta y administra los registros de caja.</p><span class="admin-tool-link">Abrir gestión →</span>
-          </a>
-        {% else %}
-          <article class="surface admin-tool-card is-locked"><span class="admin-tool-icon">03</span><h3>Movimientos</h3><p>Requiere permiso de movimientos en el panel.</p><span class="admin-tool-link">Acceso no habilitado</span></article>
-        {% endif %}
-
-        {% if user.is_staff and perms.servicios.view_registroservicio or user.is_staff and perms.servicios.change_registroservicio %}
-          <a class="surface admin-tool-card" href="{% url 'admin:servicios_registroservicio_changelist' %}">
-            <span class="admin-tool-icon">04</span><h3>Servicios básicos</h3><p>Consulta y administra los registros mensuales.</p><span class="admin-tool-link">Abrir gestión →</span>
-          </a>
-        {% else %}
-          <article class="surface admin-tool-card is-locked"><span class="admin-tool-icon">04</span><h3>Servicios básicos</h3><p>Requiere permiso de servicios en el panel.</p><span class="admin-tool-link">Acceso no habilitado</span></article>
-        {% endif %}
-
-        {% if user.is_staff and perms.inversiones.view_inversion or user.is_staff and perms.inversiones.change_inversion %}
-          <a class="surface admin-tool-card" href="{% url 'admin:inversiones_inversion_changelist' %}">
-            <span class="admin-tool-icon">05</span><h3>Inversiones</h3><p>Gestiona los lotes y sus operaciones relacionadas.</p><span class="admin-tool-link">Abrir gestión →</span>
-          </a>
-        {% else %}
-          <article class="surface admin-tool-card is-locked"><span class="admin-tool-icon">05</span><h3>Inversiones</h3><p>Requiere permiso de inversiones en el panel.</p><span class="admin-tool-link">Acceso no habilitado</span></article>
-        {% endif %}
+        <a class="surface admin-tool-card" href="{% url 'accounts:usuarios' %}">
+          <span class="admin-tool-icon">01</span><h3>Cuentas de usuario</h3><p>Administra perfiles y activa o desactiva cuentas sin borrar sus registros.</p><span class="admin-tool-link">Administrar cuentas →</span>
+        </a>
       </div>
     </section>
   {% else %}
     <section class="family-section">
       <div class="section-heading"><div><h2>Accesos familiares</h2><p>Secciones disponibles para tu cuenta</p></div></div>
       <div class="family-links">
-        <a class="surface family-link-card" href="{% url 'finanzas:movimiento_list' %}"><span class="family-link-icon">▤</span><span><strong>Caja / Recibos</strong><small>Consulta los movimientos del hogar</small></span><span class="family-link-arrow">→</span></a>
-        <a class="surface family-link-card" href="{% url 'servicios:registro_list' %}"><span class="family-link-icon">ϟ</span><span><strong>Servicios básicos</strong><small>Revisa los registros mensuales</small></span><span class="family-link-arrow">→</span></a>
-        <a class="surface family-link-card" href="{% url 'inversiones:inversion_list' %}"><span class="family-link-icon">↗</span><span><strong>Inversiones</strong><small>Consulta lotes y ventas online</small></span><span class="family-link-arrow">→</span></a>
+        <a class="surface family-link-card" href="{% url 'finanzas:movimiento_list' %}"><span class="family-link-icon">▤</span><span><strong>Caja / Recibos</strong><small>Consulta los movimientos del espacio activo</small></span><span class="family-link-arrow">→</span></a>
+        <a class="surface family-link-card" href="{% url 'servicios:registro_list' %}"><span class="family-link-icon">ϟ</span><span><strong>Servicios básicos</strong><small>Revisa los registros del espacio activo</small></span><span class="family-link-arrow">→</span></a>
+        <a class="surface family-link-card" href="{% url 'inversiones:inversion_list' %}"><span class="family-link-icon">↗</span><span><strong>Inversiones</strong><small>Consulta lotes y ventas del espacio activo</small></span><span class="family-link-arrow">→</span></a>
       </div>
-      <p class="family-note">La administración de integrantes y categorías está reservada para cuentas con permisos de administrador.</p>
+      <p class="family-note">La administración de cuentas está reservada para el administrador del sistema.</p>
     </section>
   {% endif %}
 </div>

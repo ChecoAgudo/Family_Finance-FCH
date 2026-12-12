@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from accounts.admin_helpers import EspacioAdminMixin
 from .models import Categoria, Movimiento
 
 
@@ -11,7 +12,7 @@ class CategoriaAdmin(admin.ModelAdmin):
 
 
 @admin.register(Movimiento)
-class MovimientoAdmin(admin.ModelAdmin):
+class MovimientoAdmin(EspacioAdminMixin, admin.ModelAdmin):
     list_display = ("fecha", "tipo", "categoria", "usuario", "monto", "anio", "semana_iso")
     list_filter = ("tipo", "categoria", "anio")
     search_fields = ("descripcion", "usuario__username")

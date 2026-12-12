@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load widget_tweaks socialaccount %}
+{% block title %}Crear cuenta | Finanzas Hogar{% endblock %}
+{% block content %}
+<section class="login-panel">
+  <div class="login-brand">
+    <span class="brand-mark" aria-hidden="true">$</span>
+    <h1>CREAR<br>CUENTA<br>PERSONAL</h1>
+  </div>
+  <p class="login-subtitle">Tus finanzas serán privadas; podrás compartir un espacio grupal más adelante.</p>
+
+  <form method="post" class="login-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <div>
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field|add_class:"login-input" }}
+        {% if field.help_text %}<small>{{ field.help_text|safe }}</small>{% endif %}
+        {% for error in field.errors %}<p class="login-error">{{ error }}</p>{% endfor %}
+      </div>
+    {% endfor %}
+    {% if form.non_field_errors %}
+      {% for error in form.non_field_errors %}<p class="login-error">{{ error }}</p>{% endfor %}
+    {% endif %}
+    <button type="submit" class="button">Crear cuenta</button>
+  </form>
+
+  {% if google_oauth_enabled %}
+    <form method="post" action="{% provider_login_url 'google' process='login' %}" class="login-form">
+      {% csrf_token %}
+      <button type="submit" class="button-secondary">Crear cuenta o continuar con Google</button>
+    </form>
+  {% endif %}
+  <p class="login-help"><a href="{% url 'login' %}">Ya tengo una cuenta</a></p>
+</section>
+{% endblock %}

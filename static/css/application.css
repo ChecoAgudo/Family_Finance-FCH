@@ -332,7 +332,12 @@ a.admin-tool-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px #
 .family-link-card small { margin-top: 5px; color: var(--muted); font-size: 11px; }
 .family-link-arrow { color: var(--blue); font-size: 19px; }
 .family-note { margin: 17px 0 0; color: var(--muted); font-size: 12px; }
-
+.account-table-wrap { overflow-x: auto; padding: 8px 18px; }
+.account-table { width: 100%; min-width: 700px; border-collapse: collapse; text-align: left; }
+.account-table th, .account-table td { padding: 13px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.account-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+.account-table td form { margin: 0; }
+.admin-tool-card .form-control { width: 100%; min-height: 40px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
 html[data-theme="dark"] .page-header h1,
 html[data-theme="dark"] .form-card h1 { color: #91c8ff; }
 html[data-theme="dark"] .nav-link.is-active { color: #e9f2ff; background: #1b3c70; }
@@ -366,6 +371,8 @@ html[data-theme="dark"] .tag { color: #74dfb4; background: #123e3c; }
 html[data-theme="dark"] .status-pill.pending { color: #f2c56b; background: #473719; }
 html[data-theme="dark"] .tag.negative { color: #ff9aa1; background: #4a252d; }
 html[data-theme="dark"] .service-card .service-alert { color: #ff9aa1; }
+html[data-theme="dark"] .account-table th,
+html[data-theme="dark"] .account-table td { border-color: var(--line); }
 html[data-theme="dark"] .admin-tool-icon,
 html[data-theme="dark"] .family-link-icon { color: #94c9ff; background: #1b3c70; }
 html[data-theme="dark"] .admin-tool-card.is-locked .admin-tool-icon { color: #a4b2c7; background: #263d60; }

@@ -44,6 +44,9 @@
           <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
             <span aria-hidden="true">⌂</span> Dashboard
           </a>
+          <a href="{% url 'accounts:espacios' %}" class="nav-link {% if request.resolver_match.url_name == 'espacios' %}is-active{% endif %}">
+            <span aria-hidden="true">♧</span> Espacios financieros
+          </a>
           <a href="{% url 'finanzas:movimiento_list' %}" class="nav-link {% if request.resolver_match.app_name == 'finanzas' %}is-active{% endif %}">
             <span aria-hidden="true">▤</span> Caja / Recibos
           </a>
@@ -54,11 +57,22 @@
             <span aria-hidden="true">↗</span> Inversiones
           </a>
           <a href="{% url 'family_admin' %}" class="nav-link {% if request.resolver_match.url_name == 'family_admin' %}is-active{% endif %}">
-            <span aria-hidden="true">♧</span> {% if user.es_admin %}Familia / Admin{% else %}Mi familia{% endif %}
+            <span aria-hidden="true">♙</span> {% if user.es_admin %}Administración{% else %}Mi cuenta{% endif %}
           </a>
         </nav>
 
         <div class="sidebar-bottom">
+          <form method="post" action="{% url 'accounts:seleccionar_espacio' %}" class="inline-form">
+            {% csrf_token %}
+            <label for="active-finance-space">Espacio activo</label>
+            <select id="active-finance-space" name="espacio_id" onchange="this.form.submit()">
+              {% for espacio in espacios_financieros %}
+                <option value="{{ espacio.pk }}" {% if espacio.pk == espacio_actual.pk %}selected{% endif %}>
+                  {{ espacio.get_tipo_display }} · {{ espacio.nombre }}
+                </option>
+              {% endfor %}
+            </select>
+          </form>
           <div class="theme-control" role="group" aria-label="Tema de la interfaz">
             <button type="button" class="theme-button" data-theme-choice="light" aria-pressed="false" title="Usar modo claro">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>

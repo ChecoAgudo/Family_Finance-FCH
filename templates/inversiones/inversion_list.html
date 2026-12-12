@@ -8,9 +8,7 @@
       <h1>Inversiones y ventas online</h1>
       <p>Seguimiento de lotes, gastos e ingresos por ventas</p>
     </div>
-    {% if user.es_admin %}
-      <a href="{% url 'inversiones:inversion_create' %}" class="button">＋ Nuevo lote</a>
-    {% endif %}
+    <a href="{% url 'inversiones:inversion_create' %}" class="button">＋ Nuevo lote</a>
   </header>
 
   <section class="investment-list" aria-label="Lotes de inversión">

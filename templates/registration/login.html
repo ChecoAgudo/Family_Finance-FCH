@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load widget_tweaks %}
+{% load widget_tweaks socialaccount %}
 {% block title %}Iniciar sesión | Finanzas Hogar{% endblock %}
 {% block content %}
 <section class="login-panel">
@@ -25,5 +25,12 @@
     <div class="login-help"><a href="{% url 'password_reset' %}">¿Olvidé mi contraseña?</a></div>
     <button type="submit" class="button">Iniciar sesión</button>
   </form>
+  <p class="login-help">¿Aún no tienes cuenta? <a href="{% url 'accounts:registro' %}">Crear cuenta personal</a></p>
+  {% if google_oauth_enabled %}
+    <form method="post" action="{% provider_login_url 'google' process='login' %}" class="login-form">
+      {% csrf_token %}
+      <button type="submit" class="button-secondary">Continuar con Google</button>
+    </form>
+  {% endif %}
 </section>
 {% endblock %}

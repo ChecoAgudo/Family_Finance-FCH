@@ -14,3 +14,6 @@ class UsuarioAdmin(UserAdmin):
     add_fieldsets = UserAdmin.add_fieldsets + (
         ("Datos familiares", {"fields": ("rol", "telefono")}),
     )
+
+    def has_delete_permission(self, request, obj=None):
+        return False

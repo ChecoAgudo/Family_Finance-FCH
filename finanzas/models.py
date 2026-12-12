@@ -6,6 +6,7 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
+from accounts.models import EspacioFinanciero
 from family_finance.image_utils import comprimir_si_es_nuevo
 
 
@@ -43,6 +44,11 @@ class Movimiento(models.Model):
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="movimientos"
     )
+    espacio = models.ForeignKey(
+        EspacioFinanciero,
+        on_delete=models.PROTECT,
+        related_name="movimientos",
+    )
     tipo = models.CharField(max_length=10, choices=Categoria.Tipo.choices, editable=False)
     monto = models.DecimalField(
         max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
@@ -79,24 +85,31 @@ class Movimiento(models.Model):
     # Propiedades y métodos de clase para el Dashboard (Fase 5)
     # ---------------------------------------------------------------
     @classmethod
-    def saldo_familiar(cls) -> Decimal:
-        """Saldo disponible = suma de ingresos - suma de egresos (histórico completo)."""
-        ingresos = cls.objects.filter(tipo=Categoria.Tipo.INGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
-        egresos = cls.objects.filter(tipo=Categoria.Tipo.EGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
-        return ingresos - egresos
-
-    @classmethod
-    def balance_semana(cls, anio: int, semana_iso: int) -> Decimal:
-        """Balance de una semana ISO específica (ingresos - egresos)."""
-        qs = cls.objects.filter(anio=anio, semana_iso=semana_iso)
+    def saldo_familiar(cls, espacio: EspacioFinanciero) -> Decimal:
+        """Saldo disponible = ingresos menos egresos del espacio financiero."""
+        qs = cls.objects.filter(espacio=espacio)
         ingresos = qs.filter(tipo=Categoria.Tipo.INGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
         egresos = qs.filter(tipo=Categoria.Tipo.EGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
         return ingresos - egresos
 
     @classmethod
-    def total_por_tipo(cls, tipo: str, anio: int = None, mes: int = None) -> Decimal:
-        """Total de ingresos o egresos, opcionalmente filtrado por año/mes."""
-        qs = cls.objects.filter(tipo=tipo)
+    def balance_semana(cls, anio: int, semana_iso: int, espacio: EspacioFinanciero) -> Decimal:
+        """Balance de una semana ISO específica dentro del espacio."""
+        qs = cls.objects.filter(espacio=espacio, anio=anio, semana_iso=semana_iso)
+        ingresos = qs.filter(tipo=Categoria.Tipo.INGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
+        egresos = qs.filter(tipo=Categoria.Tipo.EGRESO).aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
+        return ingresos - egresos
+
+    @classmethod
+    def total_por_tipo(
+        cls,
+        tipo: str,
+        espacio: EspacioFinanciero,
+        anio: int = None,
+        mes: int = None,
+    ) -> Decimal:
+        """Total de ingresos o egresos del espacio, opcionalmente por año/mes."""
+        qs = cls.objects.filter(espacio=espacio, tipo=tipo)
         if anio:
             qs = qs.filter(fecha__year=anio)
         if mes:

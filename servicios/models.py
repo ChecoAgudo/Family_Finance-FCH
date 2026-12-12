@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.db import models
 from django.db.models import Avg
 
+from accounts.models import EspacioFinanciero
 from family_finance.image_utils import comprimir_si_es_nuevo
 
 
@@ -21,6 +22,11 @@ class RegistroServicio(models.Model):
     """
 
     tipo = models.CharField(max_length=10, choices=TipoServicio.choices)
+    espacio = models.ForeignKey(
+        EspacioFinanciero,
+        on_delete=models.PROTECT,
+        related_name="registros_servicio",
+    )
     monto = models.DecimalField(max_digits=10, decimal_places=2)
     mes = models.PositiveSmallIntegerField(help_text="1-12")
     anio = models.PositiveSmallIntegerField()
@@ -39,7 +45,10 @@ class RegistroServicio(models.Model):
         verbose_name = "Registro de Servicio"
         verbose_name_plural = "Registros de Servicios"
         constraints = [
-            models.UniqueConstraint(fields=["tipo", "mes", "anio"], name="unico_servicio_por_mes_anio")
+            models.UniqueConstraint(
+                fields=["espacio", "tipo", "mes", "anio"],
+                name="unico_servicio_por_espacio_mes_anio",
+            )
         ]
 
     def save(self, *args, **kwargs):
@@ -53,12 +62,18 @@ class RegistroServicio(models.Model):
     # Motor de estadísticas y promedios
     # ---------------------------------------------------------------
     @classmethod
-    def promedio_mensual(cls, tipo: str, meses: int = 3, excluir_id: int | None = None) -> Decimal:
+    def promedio_mensual(
+        cls,
+        tipo: str,
+        espacio: EspacioFinanciero,
+        meses: int = 3,
+        excluir_id: int | None = None,
+    ) -> Decimal:
         """
         Promedio de gasto de un servicio en los últimos `meses` periodos
         (uso típico: 3, 6 o 12 meses), excluyendo opcionalmente el registro actual.
         """
-        qs = cls.objects.filter(tipo=tipo).order_by("-anio", "-mes")
+        qs = cls.objects.filter(tipo=tipo, espacio=espacio).order_by("-anio", "-mes")
         if excluir_id:
             qs = qs.exclude(pk=excluir_id)
         qs = qs[:meses]
@@ -73,7 +88,12 @@ class RegistroServicio(models.Model):
     @property
     def variacion_vs_promedio_3m(self) -> Decimal | None:
         """% de variación de este registro contra el promedio de los 3 periodos anteriores."""
-        promedio = RegistroServicio.promedio_mensual(self.tipo, meses=3, excluir_id=self.pk)
+        promedio = RegistroServicio.promedio_mensual(
+            self.tipo,
+            self.espacio,
+            meses=3,
+            excluir_id=self.pk,
+        )
         if not promedio:
             return None
         return round(((self.monto - promedio) / promedio) * 100, 2)

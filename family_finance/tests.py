@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.test import RequestFactory, TestCase
 
-from accounts.models import Usuario
+from accounts.models import EspacioFinanciero, Usuario
 from finanzas.models import Categoria, Movimiento
 from family_finance.views import dashboard
 from servicios.models import RegistroServicio, TipoServicio
@@ -14,10 +14,12 @@ from servicios.models import RegistroServicio, TipoServicio
 class DashboardServiciosTests(TestCase):
     def setUp(self):
         self.usuario = Usuario.objects.create_user(username="familiar", password="test-pass")
+        self.espacio = self.usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
 
     def obtener_series(self):
         request = RequestFactory().get("/")
         request.user = self.usuario
+        request.session = {}
         with patch("family_finance.views.render", side_effect=lambda _request, _template, context: context):
             contexto = dashboard(request)
         return json.loads(contexto["chart_servicios"])["series"]
@@ -29,18 +31,21 @@ class DashboardServiciosTests(TestCase):
         Movimiento.objects.create(
             categoria=luz,
             usuario=self.usuario,
+            espacio=self.espacio,
             monto=Decimal("50.00"),
             fecha=date(2026, 11, 5),
         )
         Movimiento.objects.create(
             categoria=luz,
             usuario=self.usuario,
+            espacio=self.espacio,
             monto=Decimal("25.00"),
             fecha=date(2026, 11, 20),
         )
         Movimiento.objects.create(
             categoria=internet,
             usuario=self.usuario,
+            espacio=self.espacio,
             monto=Decimal("80.00"),
             fecha=date(2026, 10, 10),
         )
@@ -57,6 +62,7 @@ class DashboardServiciosTests(TestCase):
         luz = Categoria.objects.create(nombre="Luz", tipo=Categoria.Tipo.EGRESO)
         RegistroServicio.objects.create(
             tipo=TipoServicio.LUZ,
+            espacio=self.espacio,
             monto=Decimal("100.00"),
             mes=11,
             anio=2026,
@@ -64,6 +70,7 @@ class DashboardServiciosTests(TestCase):
         Movimiento.objects.create(
             categoria=luz,
             usuario=self.usuario,
+            espacio=self.espacio,
             monto=Decimal("50.00"),
             fecha=date(2026, 11, 5),
         )

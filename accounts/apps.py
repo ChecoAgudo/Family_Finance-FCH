@@ -10,6 +10,8 @@ class AccountsConfig(AppConfig):
         # Personalización del panel de administración (Fase 2).
         from django.contrib import admin
 
+        from . import signals
+
         admin.site.site_header = "Administración · Finanzas Familiares"
         admin.site.site_title = "Finanzas Familiares"
         admin.site.index_title = "Panel de control del administrador"

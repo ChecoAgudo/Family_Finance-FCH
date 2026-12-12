@@ -1,6 +1,7 @@
 # Sistema Web de Administración Financiera Familiar e Inversiones
 
-Proyecto completo en **5 fases**. Las 5 ya están construidas, probadas y entregadas en
+Proyecto organizado en **5 fases**, con registro independiente, finanzas personales
+y espacios grupales añadidos después de la fase inicial. Las 5 fases originales ya están construidas, probadas y entregadas en
 este repositorio. Cada fase quedó además como un **commit de git independiente**
 (ver sección "Cómo no perder tus cambios" más abajo) para que puedas revisar,
 modificar y probar cada una por separado sin perder tu propio trabajo.
@@ -10,7 +11,7 @@ modificar y probar cada una por separado sin perder tu propio trabajo.
 | Fase | Qué agrega | Apps/archivos principales |
 |---|---|---|
 | **1** | Estructura del proyecto, modelos de base de datos, `settings.py`, seeds iniciales | `accounts`, `finanzas`, `servicios`, `inversiones` (solo `models.py`/`admin.py`) |
-| **2** | Login, permisos por rol (Admin/Familiar), panel de administración personalizado | `accounts/decorators.py`, `accounts/mixins.py`, `templates/registration/login.html` |
+| **2** | Login, roles y panel personalizado; ahora incluye registro independiente y Google opcional | `accounts/`, `templates/registration/` |
 | **3** | Registro de ingresos/egresos con foto de recibo (comprimida con Pillow) | `finanzas/forms.py`, `finanzas/views.py`, `templates/finanzas/` |
 | **4** | Servicios básicos con motor de promedios/alertas + Inversiones con ROI | `servicios/`, `inversiones/` (forms, views, urls, templates) |
 | **5** | Dashboard con gráficos Chart.js, acceso por Wi-Fi de casa, guía de despliegue | `family_finance/views.py` (`dashboard`), `templates/dashboard.html`, `README_DEPLOY.md` |
@@ -24,10 +25,10 @@ para que las fases siguientes solo las *usen*, nunca las reescriban.
 
 ### Fase 2 — Seguridad
 `django.contrib.auth` + un campo `rol` propio. `accounts/mixins.py` y
-`accounts/decorators.py` son el mecanismo único de permisos que reutilizan
-TODAS las vistas de las fases 3 y 4 (`SoloAdminMixin`, `FamiliarOAdminMixin`,
-`@rol_requerido(...)`). Si en algún momento cambias una regla de permisos,
-es ahí donde se cambia, no vista por vista.
+`accounts/decorators.py` contienen los controles por rol; `accounts/space_utils.py`
+valida la pertenencia al espacio financiero activo para aislar las vistas y consultas.
+El registro público siempre crea cuentas de tipo Familiar; la cuenta administradora se
+prepara desde el comando interactivo `seed_roles`.
 
 ### Fase 3 — Flujo de caja
 CRUD de `Movimiento` con `ModelForm` + `ClearableFileInput` con
@@ -48,6 +49,14 @@ la Fase 2: agrega los datos reales de los 3 módulos anteriores y los sirve
 como JSON embebido para que Chart.js (vía CDN) dibuje las barras, la dona y
 las líneas. `README_DEPLOY.md` cubre Wi-Fi local, Render, Neon/Supabase y
 Cloudinary — son solo variables de entorno, el código ya está listo.
+
+### Cuentas personales y espacios grupales
+Cada cuenta nueva recibe un espacio personal privado. Los movimientos, servicios
+básicos e inversiones pertenecen al espacio seleccionado, por lo que un usuario no
+ve las finanzas de otra persona. Los grupos comparten sus propios datos entre miembros
+que se unen con un código de invitación. El administrador puede desactivar cuentas;
+la operación conserva su historial financiero. El acceso con Google es opcional y
+requiere las credenciales OAuth del despliegue (ver `README_DEPLOY.md`).
 
 ---
 
@@ -119,9 +128,10 @@ family_finance/
 │   ├── views.py                   <- dashboard (Fase 5) + vista solo-admin de prueba (Fase 2)
 │   ├── image_utils.py              <- compresión Pillow compartida (Fase 3)
 │   └── wsgi.py / asgi.py
-├── accounts/                      <- Usuario con rol (Fase 1), permisos (Fase 2)
-│   ├── models.py / admin.py / apps.py
-│   ├── decorators.py / mixins.py
+├── accounts/                      <- Usuarios, espacios personales/grupales y permisos
+│   ├── models.py / forms.py / views.py / urls.py
+│   ├── signals.py / space_utils.py / admin.py
+│   ├── migrations/ / tests.py
 │   └── management/commands/seed_roles.py
 ├── finanzas/                      <- Categoria/Movimiento (Fase 1), CRUD (Fase 3)
 │   ├── models.py / admin.py / forms.py / views.py / urls.py
@@ -132,7 +142,8 @@ family_finance/
 │   └── models.py / admin.py / forms.py / views.py / urls.py
 ├── templates/
 │   ├── base.html, dashboard.html (Fase 5)
-│   ├── registration/login.html (Fase 2)
+│   ├── registration/login.html, signup.html
+│   ├── accounts/ (espacios y gestión de usuarios)
 │   └── finanzas/, servicios/, inversiones/ (Fase 3 y 4)
 └── media/recibos/
 ```
@@ -150,4 +161,8 @@ python manage.py seed_categorias
 python manage.py runserver 0.0.0.0:8000
 ```
 
-Usuario administrador de prueba: `admin` / `CambiarEsta123!` (cámbiala apenas entres).
+No hay credenciales predeterminadas. Para crear el primer administrador ejecuta
+`python manage.py seed_roles` en una terminal interactiva; el comando solicita
+usuario, correo y una contraseña segura sin imprimirla. Los usuarios nuevos se
+registran desde la pantalla de inicio de sesión y reciben únicamente el rol
+Familiar.

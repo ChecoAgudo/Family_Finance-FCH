@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Sum
 
+from accounts.models import EspacioFinanciero
 from family_finance.image_utils import comprimir_si_es_nuevo
 
 
@@ -19,6 +20,11 @@ class Inversion(models.Model):
     fecha_compra = models.DateField()
     responsable = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="inversiones"
+    )
+    espacio = models.ForeignKey(
+        EspacioFinanciero,
+        on_delete=models.PROTECT,
+        related_name="inversiones",
     )
     activa = models.BooleanField(default=True, help_text="False cuando el lote se cierra/liquida.")
     creado_en = models.DateTimeField(auto_now_add=True)

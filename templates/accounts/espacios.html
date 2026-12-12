@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load widget_tweaks %}
+{% block title %}Espacios financieros | Finanzas Hogar{% endblock %}
+{% block content %}
+<div class="page">
+  <header class="page-header">
+    <div><div class="eyebrow">Privacidad y colaboración</div><h1>Espacios financieros</h1><p>Cada espacio mantiene sus movimientos, servicios e inversiones separados.</p></div>
+  </header>
+
+  <section class="family-section">
+    <div class="section-heading"><div><h2>Tus espacios</h2><p>Elige en el menú lateral cuál consultar o administrar.</p></div></div>
+    <div class="admin-tools-grid">
+      {% for espacio in espacios %}
+        <article class="surface admin-tool-card">
+          <span class="admin-tool-icon">{% if espacio.tipo == "PERSONAL" %}P{% else %}G{% endif %}</span>
+          <h3>{{ espacio.nombre }}</h3>
+          <p>{{ espacio.get_tipo_display }} · {{ espacio.membresias.count }} miembro(s)</p>
+          {% if espacio.tipo == "GRUPAL" %}
+            <p>Propietario: {{ espacio.propietario.get_full_name|default:espacio.propietario.username }}</p>
+            <label for="invite-{{ espacio.pk }}">Código para invitar</label>
+            <input id="invite-{{ espacio.pk }}" class="form-control" value="{{ espacio.codigo_invitacion }}" readonly>
+          {% endif %}
+          {% if espacio.pk == espacio_actual.pk %}<span class="admin-tool-link">Espacio activo</span>{% endif %}
+        </article>
+      {% empty %}
+        <p class="empty-state">No se encontró un espacio financiero para esta cuenta.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="detail-forms">
+    <article class="surface detail-form">
+      <h2>Crear un grupo</h2>
+      <p>Todos los miembros podrán consultar y registrar finanzas en este espacio compartido.</p>
+      <form method="post" action="{% url 'accounts:crear_espacio' %}" class="form-fields">
+        {% csrf_token %}
+        {% for field in form_grupo %}
+          <div>
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field|add_class:"form-control" }}
+            {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="button">Crear grupo</button>
+      </form>
+    </article>
+    <article class="surface detail-form">
+      <h2>Unirse a un grupo</h2>
+      <p>Pide el código de invitación a un miembro del grupo.</p>
+      <form method="post" action="{% url 'accounts:unirse_espacio' %}" class="form-fields">
+        {% csrf_token %}
+        {% for field in form_invitacion %}
+          <div>
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field|add_class:"form-control" }}
+            {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="button">Unirse al grupo</button>
+      </form>
+    </article>
+  </section>
+</div>
+{% endblock %}

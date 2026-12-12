@@ -6,14 +6,14 @@
     <div>
       <div class="eyebrow">Resumen financiero</div>
       <h1>Hola, {{ user.first_name|default:user.username }}</h1>
-      <p>Resumen del flujo de caja de tu hogar</p>
+      <p>Finanzas del espacio: {{ espacio_actual.nombre }}</p>
     </div>
     <span class="tag">{{ user.get_rol_display }}</span>
   </header>
 
   <section class="metric-grid" aria-label="Resumen de finanzas">
     <article class="metric-card primary">
-      <div class="metric-label">Saldo disponible familiar</div>
+      <div class="metric-label">Saldo disponible</div>
       <div class="metric-value">Bs. {{ saldo_familiar }}</div>
       <div class="metric-note">Saldo actual</div>
     </article>
@@ -37,9 +37,7 @@
   <div class="quick-actions" aria-label="Accesos rápidos">
     <a href="{% url 'finanzas:movimiento_create' %}" class="button">＋ Registrar movimiento</a>
     <a href="{% url 'servicios:registro_create' %}" class="button-secondary">＋ Registrar servicio</a>
-    {% if user.es_admin %}
-      <a href="{% url 'inversiones:inversion_create' %}" class="button-secondary">＋ Nuevo lote</a>
-    {% endif %}
+    <a href="{% url 'inversiones:inversion_create' %}" class="button-secondary">＋ Nuevo lote</a>
   </div>
 
   <section class="dashboard-charts">

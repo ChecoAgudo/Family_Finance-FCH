@@ -1,5 +1,14 @@
-from django.contrib.auth.models import AbstractUser
+import secrets
+
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
+from django.db.models import Q
+
+
+class UsuarioManager(UserManager):
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        extra_fields.setdefault("rol", "ADMIN")
+        return super().create_superuser(username, email, password, **extra_fields)
 
 
 class Usuario(AbstractUser):
@@ -23,13 +32,15 @@ class Usuario(AbstractUser):
     fecha_nacimiento = models.DateField(null=True, blank=True)
     avatar = models.ImageField(upload_to="avatares/", null=True, blank=True)
 
+    objects = UsuarioManager()
+
     class Meta:
         verbose_name = "Usuario"
         verbose_name_plural = "Usuarios"
 
     @property
     def es_admin(self) -> bool:
-        return self.rol == self.Rol.ADMIN
+        return self.is_superuser or (self.is_staff and self.rol == self.Rol.ADMIN)
 
     @property
     def es_familiar(self) -> bool:
@@ -37,3 +48,73 @@ class Usuario(AbstractUser):
 
     def __str__(self) -> str:
         return self.get_full_name() or self.username
+
+    def get_rol_display(self) -> str:
+        if self.es_admin:
+            return "Administrador"
+        return dict(self._meta.get_field("rol").choices).get(self.rol, self.rol)
+
+
+class EspacioFinanciero(models.Model):
+    class Tipo(models.TextChoices):
+        PERSONAL = "PERSONAL", "Personal"
+        GRUPAL = "GRUPAL", "Grupal"
+
+    nombre = models.CharField(max_length=100)
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    propietario = models.ForeignKey(
+        "accounts.Usuario",
+        on_delete=models.PROTECT,
+        related_name="espacios_propios",
+    )
+    codigo_invitacion = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    miembros = models.ManyToManyField(
+        "accounts.Usuario",
+        through="MembresiaEspacio",
+        related_name="espacios_financieros",
+    )
+
+    class Meta:
+        ordering = ["tipo", "nombre"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["propietario"],
+                condition=Q(tipo="PERSONAL"),
+                name="un_espacio_personal_por_usuario",
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.tipo == self.Tipo.GRUPAL and not self.codigo_invitacion:
+            self.codigo_invitacion = secrets.token_urlsafe(32)
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return self.nombre
+
+
+class MembresiaEspacio(models.Model):
+    espacio = models.ForeignKey(
+        EspacioFinanciero,
+        on_delete=models.CASCADE,
+        related_name="membresias",
+    )
+    usuario = models.ForeignKey(
+        "accounts.Usuario",
+        on_delete=models.CASCADE,
+        related_name="membresias_espacio",
+    )
+    es_propietario = models.BooleanField(default=False)
+    unido_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["espacio", "usuario"],
+                name="un_miembro_por_espacio",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.usuario} · {self.espacio}"

@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from accounts.decorators import rol_requerido
 from accounts.models import Usuario
+from accounts.space_utils import espacio_actual
 from finanzas.models import Categoria, Movimiento
 from inversiones.models import Inversion
 from servicios.models import RegistroServicio, TipoServicio
@@ -38,28 +39,47 @@ def dashboard(request):
     """
     hoy = timezone.localdate()
     anio_iso, semana_iso, _ = hoy.isocalendar()
+    espacio = espacio_actual(request)
 
-    saldo_familiar = Movimiento.saldo_familiar()
+    saldo_familiar = Movimiento.saldo_familiar(espacio)
     ingresos_semana = (
-        Movimiento.objects.filter(tipo=Categoria.Tipo.INGRESO, anio=anio_iso, semana_iso=semana_iso)
+        Movimiento.objects.filter(
+            espacio=espacio,
+            tipo=Categoria.Tipo.INGRESO,
+            anio=anio_iso,
+            semana_iso=semana_iso,
+        )
         .aggregate(t=Sum("monto"))["t"]
         or 0
     )
     egresos_semana = (
-        Movimiento.objects.filter(tipo=Categoria.Tipo.EGRESO, anio=anio_iso, semana_iso=semana_iso)
+        Movimiento.objects.filter(
+            espacio=espacio,
+            tipo=Categoria.Tipo.EGRESO,
+            anio=anio_iso,
+            semana_iso=semana_iso,
+        )
         .aggregate(t=Sum("monto"))["t"]
         or 0
     )
-    ganancia_ventas_online = sum(inv.ganancia_neta for inv in Inversion.objects.filter(activa=True))
+    ganancia_ventas_online = sum(
+        inv.ganancia_neta for inv in Inversion.objects.filter(espacio=espacio, activa=True)
+    )
 
     meses = _ultimos_n_meses(6)
     etiquetas_meses = [f"{month_abbr[m]} {y}" for y, m in meses]
 
-    ingresos_mensuales = [float(Movimiento.total_por_tipo(Categoria.Tipo.INGRESO, anio=y, mes=m)) for y, m in meses]
-    egresos_mensuales = [float(Movimiento.total_por_tipo(Categoria.Tipo.EGRESO, anio=y, mes=m)) for y, m in meses]
+    ingresos_mensuales = [
+        float(Movimiento.total_por_tipo(Categoria.Tipo.INGRESO, espacio, anio=y, mes=m))
+        for y, m in meses
+    ]
+    egresos_mensuales = [
+        float(Movimiento.total_por_tipo(Categoria.Tipo.EGRESO, espacio, anio=y, mes=m))
+        for y, m in meses
+    ]
 
     gastos_por_categoria = (
-        Movimiento.objects.filter(tipo=Categoria.Tipo.EGRESO)
+        Movimiento.objects.filter(espacio=espacio, tipo=Categoria.Tipo.EGRESO)
         .values("categoria__nombre", "categoria__color")
         .annotate(total=Sum("monto"))
         .order_by("-total")
@@ -71,6 +91,7 @@ def dashboard(request):
     registros_servicio = {
         (registro["tipo"], registro["anio"], registro["mes"]): float(registro["monto"])
         for registro in RegistroServicio.objects.filter(
+            espacio=espacio,
             anio__in={anio for anio, _ in meses},
             mes__in={mes for _, mes in meses},
         ).values("tipo", "anio", "mes", "monto")
@@ -91,6 +112,7 @@ def dashboard(request):
             movimiento["fecha__month"],
         ): float(movimiento["total"])
         for movimiento in Movimiento.objects.filter(
+            espacio=espacio,
             tipo=Categoria.Tipo.EGRESO,
             categoria__nombre__in=[etiqueta for _, etiqueta in tipos_linea],
             fecha__gte=inicio,
@@ -131,15 +153,7 @@ def dashboard(request):
 
 @login_required
 def family_admin(request):
-    puede_administrar = request.user.is_staff and any(
-        request.user.has_module_perms(app_label)
-        for app_label in ("accounts", "finanzas", "servicios", "inversiones")
-    )
-    return render(
-        request,
-        "family_admin.html",
-        {"puede_administrar": puede_administrar},
-    )
+    return render(request, "family_admin.html")
 
 
 @rol_requerido(Usuario.Rol.ADMIN)

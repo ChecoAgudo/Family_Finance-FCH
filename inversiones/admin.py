@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from accounts.admin_helpers import EspacioAdminMixin
 from .models import GastoOperativo, Inversion, Venta
 
 
@@ -14,7 +15,7 @@ class VentaInline(admin.TabularInline):
 
 
 @admin.register(Inversion)
-class InversionAdmin(admin.ModelAdmin):
+class InversionAdmin(EspacioAdminMixin, admin.ModelAdmin):
     list_display = (
         "nombre", "capital_invertido", "gastos_operativos_total",
         "ingresos_ventas_total", "ganancia_neta", "roi_pct", "activa",

@@ -6,7 +6,7 @@
     <div>
       <div class="eyebrow">Caja familiar</div>
       <h1>Flujo de caja</h1>
-      <p>Historial de movimientos{% if user.es_admin %} con respaldo fotográfico{% endif %}</p>
+      <p>Historial de movimientos del espacio activo</p>
     </div>
     <a href="{% url 'finanzas:movimiento_create' %}" class="button">＋ Nuevo registro</a>
   </header>
@@ -29,7 +29,7 @@
 
   <section class="surface movement-list" aria-label="Movimientos registrados">
     <div class="movement-header">
-      <span>Fecha</span><span>Categoría</span><span>Descripción</span><span>Miembro</span><span style="text-align:right;">Monto</span><span>Recibo / Admin</span>
+      <span>Fecha</span><span>Categoría</span><span>Descripción</span><span>Miembro</span><span style="text-align:right;">Monto</span><span>Recibo / Acciones</span>
     </div>
     {% for m in movimientos %}
       <article class="movement-row">
@@ -40,16 +40,12 @@
         <span class="movement-amount {% if m.tipo == 'INGRESO' %}metric-positive{% else %}metric-negative{% endif %}">
           {% if m.tipo == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto }}
         </span>
-        {% if m.recibo or user.es_admin %}
-          <div class="movement-actions">
-            {% if m.recibo %}
-              <button type="button" class="text-link" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')">Ver recibo</button>
-            {% endif %}
-            {% if user.es_admin %}
-              <a href="{% url 'finanzas:movimiento_delete' m.id %}" class="text-link" style="color: var(--red);">Eliminar</a>
-            {% endif %}
-          </div>
-        {% endif %}
+        <div class="movement-actions">
+          {% if m.recibo %}
+            <button type="button" class="text-link" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')">Ver recibo</button>
+          {% endif %}
+          <a href="{% url 'finanzas:movimiento_delete' m.id %}" class="text-link" style="color: var(--red);">Eliminar</a>
+        </div>
       </article>
       {% if m.recibo %}
         <div id="modal-{{ m.id }}" class="receipt-modal hidden" onclick="this.classList.add('hidden')" role="dialog" aria-label="Recibo de {{ m.categoria.nombre }}">
