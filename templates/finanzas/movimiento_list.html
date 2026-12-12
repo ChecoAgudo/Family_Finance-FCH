@@ -1,72 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Movimientos{% endblock %}
+{% block title %}Caja / Recibos | Finanzas Hogar{% endblock %}
 {% block content %}
-<div class="max-w-md mx-auto px-4 py-6">
-  <div class="flex items-center justify-between mb-4">
-    <h1 class="text-lg font-semibold text-gray-800">Movimientos</h1>
-    <a href="{% url 'dashboard' %}" class="text-sm text-indigo-600 underline">Inicio</a>
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="eyebrow">Caja familiar</div>
+      <h1>Flujo de caja</h1>
+      <p>Historial de movimientos{% if user.es_admin %} con respaldo fotográfico{% endif %}</p>
+    </div>
+    <a href="{% url 'finanzas:movimiento_create' %}" class="button">＋ Nuevo registro</a>
+  </header>
+
+  <section class="balance-banner">
+    <div>
+      <div class="metric-label">Saldo disponible familiar</div>
+      <div class="metric-value {% if saldo_familiar < 0 %}metric-negative{% endif %}">Bs. {{ saldo_familiar }}</div>
+    </div>
+    <span aria-hidden="true" style="font-size: 30px; opacity: .8;">↗</span>
+  </section>
+
+  <div class="filter-bar">
+    <nav class="filter-pills" aria-label="Filtrar movimientos">
+      <a href="?" class="filter-pill {% if not filtro_tipo %}is-selected{% endif %}">Todos</a>
+      <a href="?tipo=INGRESO" class="filter-pill {% if filtro_tipo == 'INGRESO' %}is-selected{% endif %}">Ingresos</a>
+      <a href="?tipo=EGRESO" class="filter-pill {% if filtro_tipo == 'EGRESO' %}is-selected{% endif %}">Egresos</a>
+    </nav>
   </div>
 
-  <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
-    <p class="text-sm text-gray-500">Saldo familiar</p>
-    <p class="text-2xl font-semibold {% if saldo_familiar >= 0 %}text-indigo-700{% else %}text-red-600{% endif %}">
-      Bs. {{ saldo_familiar }}
-    </p>
-  </div>
-
-  <div class="flex gap-2 mb-4 text-sm">
-    <a href="?" class="px-3 py-1 rounded-full {% if not filtro_tipo %}bg-indigo-600 text-white{% else %}bg-white border border-gray-300 text-gray-600{% endif %}">Todos</a>
-    <a href="?tipo=INGRESO" class="px-3 py-1 rounded-full {% if filtro_tipo == 'INGRESO' %}bg-green-600 text-white{% else %}bg-white border border-gray-300 text-gray-600{% endif %}">Ingresos</a>
-    <a href="?tipo=EGRESO" class="px-3 py-1 rounded-full {% if filtro_tipo == 'EGRESO' %}bg-red-600 text-white{% else %}bg-white border border-gray-300 text-gray-600{% endif %}">Egresos</a>
-  </div>
-
-  <a href="{% url 'finanzas:movimiento_create' %}"
-     class="block text-center bg-indigo-600 text-white rounded-lg py-2.5 font-medium mb-4">
-    + Registrar movimiento
-  </a>
-
-  <div class="space-y-2">
+  <section class="surface movement-list" aria-label="Movimientos registrados">
+    <div class="movement-header">
+      <span>Fecha</span><span>Categoría</span><span>Descripción</span><span>Miembro</span><span style="text-align:right;">Monto</span><span>Recibo / Admin</span>
+    </div>
     {% for m in movimientos %}
-      <div class="bg-white rounded-xl shadow-sm p-3 flex items-center justify-between">
-        <div>
-          <p class="text-sm font-medium text-gray-800">{{ m.categoria.nombre }}</p>
-          <p class="text-xs text-gray-400">{{ m.fecha }} · {{ m.usuario }}</p>
-          {% if m.descripcion %}<p class="text-xs text-gray-500">{{ m.descripcion }}</p>{% endif %}
-        </div>
-        <div class="text-right">
-          <p class="text-sm font-semibold {% if m.tipo == 'INGRESO' %}text-green-600{% else %}text-red-600{% endif %}">
-            {% if m.tipo == 'INGRESO' %}+{% else %}-{% endif %}Bs. {{ m.monto }}
-          </p>
-          {% if m.recibo %}
-            <button type="button" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')"
-                    class="text-xs text-indigo-500 underline">Ver recibo</button>
-          {% endif %}
-          {% if user.es_admin %}
-            <a href="{% url 'finanzas:movimiento_delete' m.id %}" class="block text-xs text-red-400 underline mt-1">Eliminar</a>
-          {% endif %}
-        </div>
-      </div>
-
+      <article class="movement-row">
+        <span class="movement-date">{{ m.fecha|date:"d M Y" }}</span>
+        <span class="movement-category">{{ m.categoria.nombre }}</span>
+        <span class="movement-description">{% if m.descripcion %}{{ m.descripcion }}{% else %}—{% endif %}</span>
+        <span class="movement-member">{{ m.usuario }}</span>
+        <span class="movement-amount {% if m.tipo == 'INGRESO' %}metric-positive{% else %}metric-negative{% endif %}">
+          {% if m.tipo == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto }}
+        </span>
+        {% if m.recibo or user.es_admin %}
+          <div class="movement-actions">
+            {% if m.recibo %}
+              <button type="button" class="text-link" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')">Ver recibo</button>
+            {% endif %}
+            {% if user.es_admin %}
+              <a href="{% url 'finanzas:movimiento_delete' m.id %}" class="text-link" style="color: var(--red);">Eliminar</a>
+            {% endif %}
+          </div>
+        {% endif %}
+      </article>
       {% if m.recibo %}
-        <div id="modal-{{ m.id }}" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4"
-             onclick="this.classList.add('hidden')">
-          <img src="{{ m.recibo.url }}" class="max-h-[80vh] rounded-lg" alt="Recibo de {{ m.categoria.nombre }}">
+        <div id="modal-{{ m.id }}" class="receipt-modal hidden" onclick="this.classList.add('hidden')" role="dialog" aria-label="Recibo de {{ m.categoria.nombre }}">
+          <img src="{{ m.recibo.url }}" alt="Recibo de {{ m.categoria.nombre }}">
         </div>
       {% endif %}
     {% empty %}
-      <p class="text-sm text-gray-400 text-center py-8">Todavía no hay movimientos registrados.</p>
+      <p class="empty-state">Todavía no hay movimientos registrados.</p>
     {% endfor %}
-  </div>
+  </section>
 
   {% if is_paginated %}
-    <div class="flex justify-center gap-4 mt-4 text-sm">
+    <nav class="pagination" aria-label="Paginación">
       {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}" class="text-indigo-600 underline">Anterior</a>
+        <a href="?page={{ page_obj.previous_page_number }}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}">← Anterior</a>
       {% endif %}
       {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}" class="text-indigo-600 underline">Siguiente</a>
+        <a href="?page={{ page_obj.next_page_number }}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}">Siguiente →</a>
       {% endif %}
-    </div>
+    </nav>
   {% endif %}
 </div>
 {% endblock %}

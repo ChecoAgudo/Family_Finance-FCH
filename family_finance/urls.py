@@ -12,6 +12,7 @@ urlpatterns = [
     # Usa la plantilla registration/login.html que creamos en esta fase.
     path("accounts/", include("django.contrib.auth.urls")),
     path("", views.dashboard, name="dashboard"),
+    path("familia/", views.family_admin, name="family_admin"),
     path("solo-admin/", views.solo_admin_demo, name="solo_admin_demo"),
     path("finanzas/", include("finanzas.urls")),
     path("servicios/", include("servicios.urls")),

@@ -1,20 +1,26 @@
 {% extends "base.html" %}
 {% load widget_tweaks %}
-{% block title %}Nueva inversión{% endblock %}
+{% block title %}Nueva inversión | Finanzas Hogar{% endblock %}
 {% block content %}
-<div class="max-w-md mx-auto px-4 py-6">
-  <h1 class="text-lg font-semibold text-gray-800 mb-4">Nuevo lote de inversión</h1>
-  <form method="post" class="bg-white rounded-2xl shadow-sm p-4 space-y-4">
+<div class="page">
+  <header class="page-header">
+    <div><div class="eyebrow">Ventas online</div><h1>Nuevo lote de inversión</h1><p>Registra el capital inicial del lote</p></div>
+  </header>
+  <form method="post" class="form-card">
     {% csrf_token %}
-    {% for field in form %}
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field|add_class:"w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" }}
-        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
-      </div>
-    {% endfor %}
-    <button type="submit" class="w-full bg-indigo-600 text-white rounded-lg py-2.5 font-medium">Guardar</button>
+    <div class="form-fields">
+      {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field|add_class:"form-control" }}
+          {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="button">Guardar lote</button>
+      <a href="{% url 'inversiones:inversion_list' %}" class="button-secondary">Cancelar</a>
+    </div>
   </form>
-  <a href="{% url 'inversiones:inversion_list' %}" class="block text-center mt-4 text-sm text-gray-500 underline">Cancelar</a>
 </div>
 {% endblock %}

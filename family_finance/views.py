@@ -94,6 +94,19 @@ def dashboard(request):
     return render(request, "dashboard.html", contexto)
 
 
+@login_required
+def family_admin(request):
+    puede_administrar = request.user.is_staff and any(
+        request.user.has_module_perms(app_label)
+        for app_label in ("accounts", "finanzas", "servicios", "inversiones")
+    )
+    return render(
+        request,
+        "family_admin.html",
+        {"puede_administrar": puede_administrar},
+    )
+
+
 @rol_requerido(Usuario.Rol.ADMIN)
 def solo_admin_demo(request):
     """

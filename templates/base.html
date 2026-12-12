@@ -1,21 +1,97 @@
-{% load static %}<!DOCTYPE html>
+{% load static %}
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    (function () {
+      var key = "family-finance-theme";
+      var preference = "system";
+      try {
+        preference = localStorage.getItem(key) || preference;
+      } catch (error) {
+        if (error.name !== "SecurityError") throw error;
+      }
+      if (["light", "dark", "system"].indexOf(preference) === -1) preference = "system";
+      document.documentElement.dataset.themeChoice = preference;
+      document.documentElement.dataset.themeKey = key;
+      document.documentElement.dataset.theme = preference === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : preference;
+    })();
+  </script>
   <title>{% block title %}Finanzas Familiares{% endblock %}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{% static 'css/application.css' %}">
+  <script src="{% static 'js/theme.js' %}" defer></script>
 </head>
-<body class="bg-gray-50 min-h-screen">
-  {% if messages %}
-    <div class="max-w-md mx-auto mt-4 space-y-2 px-4">
-      {% for message in messages %}
-        <div class="rounded-lg p-3 text-sm {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
-          {{ message }}
+<body>
+  {% if user.is_authenticated %}
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="{% url 'dashboard' %}">
+          <span class="brand-mark" aria-hidden="true">$</span>
+          <span class="brand-name">Finanzas Hogar<small>&amp; E-Commerce</small></span>
+        </a>
+
+        <div class="profile-card">
+          <span class="profile-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+          <span class="profile-copy">
+            <strong>{{ user.get_full_name|default:user.username }}</strong>
+            <small>Rol: {{ user.get_rol_display }}</small>
+          </span>
         </div>
-      {% endfor %}
-    </div>
+
+        <nav class="primary-nav" aria-label="Navegación principal">
+          <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
+            <span aria-hidden="true">⌂</span> Dashboard
+          </a>
+          <a href="{% url 'finanzas:movimiento_list' %}" class="nav-link {% if request.resolver_match.app_name == 'finanzas' %}is-active{% endif %}">
+            <span aria-hidden="true">▤</span> Caja / Recibos
+          </a>
+          <a href="{% url 'servicios:registro_list' %}" class="nav-link {% if request.resolver_match.app_name == 'servicios' %}is-active{% endif %}">
+            <span aria-hidden="true">ϟ</span> Servicios
+          </a>
+          <a href="{% url 'inversiones:inversion_list' %}" class="nav-link {% if request.resolver_match.app_name == 'inversiones' %}is-active{% endif %}">
+            <span aria-hidden="true">↗</span> Inversiones
+          </a>
+          <a href="{% url 'family_admin' %}" class="nav-link {% if request.resolver_match.url_name == 'family_admin' %}is-active{% endif %}">
+            <span aria-hidden="true">♧</span> {% if user.es_admin %}Familia / Admin{% else %}Mi familia{% endif %}
+          </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="theme-control" role="group" aria-label="Tema de la interfaz">
+            <button type="button" class="theme-button" data-theme-choice="light" aria-pressed="false" title="Usar modo claro">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+              <span>Claro</span>
+            </button>
+            <button type="button" class="theme-button" data-theme-choice="dark" aria-pressed="false" title="Usar modo oscuro">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"></path></svg>
+              <span>Oscuro</span>
+            </button>
+            <button type="button" class="theme-button" data-theme-choice="system" aria-pressed="false" title="Seguir el tema del sistema">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path d="M8 21h8m-4-4v4"></path></svg>
+              <span>Sistema</span>
+            </button>
+          </div>
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="logout-link"><span aria-hidden="true">⇥</span> Cerrar sesión</button>
+          </form>
+        </div>
+      </aside>
+  {% else %}
+    <div class="guest-shell">
   {% endif %}
-  {% block content %}{% endblock %}
+    <main class="{% if user.is_authenticated %}app-main{% else %}guest-content{% endif %}">
+      {% if messages %}
+        <div class="message-stack {% if not user.is_authenticated %}guest-messages{% endif %}" role="status">
+          {% for message in messages %}
+            <div class="message {% if message.tags == 'error' %}message-error{% else %}message-success{% endif %}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 </body>
 </html>
