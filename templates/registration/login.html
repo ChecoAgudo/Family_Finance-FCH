@@ -31,6 +31,10 @@
       {% csrf_token %}
       <button type="submit" class="button-secondary">Continuar con Google</button>
     </form>
+  {% else %}
+    <p class="login-oauth-note" role="status">
+      Google aún no está configurado. El administrador debe añadir las credenciales OAuth al servidor.
+    </p>
   {% endif %}
 </section>
 {% endblock %}

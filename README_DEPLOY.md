@@ -64,9 +64,17 @@
 | `SECRET_KEY` | una clave larga y secreta (no la de desarrollo) |
 | `DEBUG` | `False` |
 | `ALLOWED_HOSTS` | el dominio que te da Render, ej. `finanzas-familia.onrender.com` |
+| `TRUST_PROXY_SSL_HEADER` | `True` solo si la app está detrás de un proxy confiable |
 | `DATABASE_URL` | la cadena de Neon/Supabase |
 | `GOOGLE_OAUTH_CLIENT_ID` | ID de cliente OAuth de Google (opcional) |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | secreto OAuth de Google (opcional) |
+| `EMAIL_BACKEND` | `django.core.mail.backends.smtp.EmailBackend` |
+| `EMAIL_HOST` | `smtp.gmail.com` (o tu proveedor SMTP) |
+| `EMAIL_PORT` | `587` para TLS |
+| `EMAIL_USE_TLS` | `True` |
+| `EMAIL_HOST_USER` | cuenta usada para enviar correos |
+| `EMAIL_HOST_PASSWORD` | contraseña de aplicación SMTP, nunca la contraseña normal |
+| `DEFAULT_FROM_EMAIL` | remitente verificado de los correos |
 | `USE_CLOUDINARY` | `True` |
 | `CLOUDINARY_*` | tus credenciales de Cloudinary |
 
@@ -80,15 +88,68 @@
   acceso, pero conserva las finanzas personales y las operaciones creadas en grupos.
 - Para activar Google, crea un cliente OAuth de tipo Web en Google Cloud y configura
   `GOOGLE_OAUTH_CLIENT_ID` y `GOOGLE_OAUTH_CLIENT_SECRET` como secretos del entorno.
-  Añade como URI de redirección autorizada:
-  `https://TU-DOMINIO/oauth/google/login/callback/` (local:
-  `http://127.0.0.1:8000/oauth/google/login/callback/`). Google solo se muestra si
-  ambas variables están configuradas. En producción, `TRUST_PROXY_SSL_HEADER=True`
-  solo debe usarse detrás de un proxy confiable que establezca `X-Forwarded-Proto`.
-  El login enlaza automáticamente una cuenta local únicamente cuando Google devuelve
-  ese mismo correo como verificado.
+  Pasos:
+  1. En Google Cloud crea un proyecto y configura la pantalla de consentimiento OAuth.
+     Si la aplicación está en modo de prueba, agrega tu Gmail como usuario de prueba.
+  2. Crea un ID de cliente OAuth de tipo **Aplicación web**.
+  3. Añade el origen del sitio (`https://TU-DOMINIO` en producción) y estas URI de
+     redirección autorizadas:
+     `https://TU-DOMINIO/oauth/google/login/callback/` (local:
+     `http://127.0.0.1:8000/oauth/google/login/callback/`).
+  4. Guarda el ID y secreto en las variables indicadas y reinicia/re-despliega la
+     aplicación. **No los pegues en el código ni los compartas por chat.**
+  5. El botón aparece solo si las dos variables están configuradas. Si no aparecen,
+     la pantalla de login informa que OAuth aún no está habilitado.
+  En producción, `TRUST_PROXY_SSL_HEADER=True` solo debe usarse detrás de un proxy
+  confiable que establezca `X-Forwarded-Proto`. El login enlaza automáticamente una
+  cuenta local únicamente cuando Google devuelve ese mismo correo como verificado.
 
-## 7. Persistencia y respaldos
+## 7. Restablecimiento de contraseña por correo
+
+Django no envía correo por tener un campo de email. Necesita un servidor SMTP. Sin
+credenciales, en desarrollo el proyecto usa el backend de consola: imprime el correo
+en la terminal donde corre Django, pero **no lo entrega a Gmail**. En producción el
+backend usa SMTP y necesita configuración válida.
+
+Para Gmail personal:
+
+1. Confirma que el correo Gmail está guardado en el perfil de la cuenta del sistema.
+   Django solo envía el restablecimiento a cuentas activas cuyo correo coincida y que
+   tengan una contraseña local utilizable. Por seguridad, la página muestra el mismo
+   mensaje aunque no encuentre una cuenta coincidente.
+2. Activa la verificación en dos pasos de la cuenta Google.
+3. En la configuración de seguridad de Google crea una **contraseña de aplicación**
+   para correo. Si Google no ofrece esa opción (por ejemplo, algunas cuentas de
+   Workspace), usa un proveedor SMTP autorizado por esa organización.
+4. En el `.env` local configura, sin comillas:
+   ```
+   EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+   EMAIL_HOST=smtp.gmail.com
+   EMAIL_PORT=587
+   EMAIL_USE_TLS=True
+   EMAIL_USE_SSL=False
+   EMAIL_HOST_USER=tu-cuenta@gmail.com
+   EMAIL_HOST_PASSWORD=CONTRASENA_DE_APLICACION
+   DEFAULT_FROM_EMAIL=tu-cuenta@gmail.com
+   EMAIL_TIMEOUT=15
+   ```
+   `EMAIL_HOST_PASSWORD` debe ser la contraseña de aplicación, no la contraseña
+   normal de Gmail. Mantén `.env` fuera de Git.
+5. Reinicia `runserver`. Para producción, agrega esos mismos valores como variables
+   secretas en el panel del proveedor (por ejemplo, Render); no subas `.env`.
+6. Prueba el envío desde PowerShell o una terminal:
+   ```
+   python manage.py shell -c "from django.core.mail import send_mail; from django.conf import settings; send_mail('Prueba del sistema', 'Correo de prueba', settings.DEFAULT_FROM_EMAIL, ['TU_GMAIL'])"
+   ```
+   Si el comando falla, revisa el error de autenticación/conexión que muestra la
+   terminal y verifica el puerto, TLS, correo y contraseña de aplicación. Si termina
+   correctamente, solicita el restablecimiento desde **¿Olvidé mi contraseña?**.
+
+Las cuentas creadas únicamente con Google normalmente no tienen contraseña local;
+deben iniciar sesión con Google. Si una persona registró una cuenta local, el correo
+de restablecimiento solo llegará al email guardado en esa cuenta.
+
+## 8. Persistencia y respaldos
 
 En desarrollo, la base SQLite se guarda en `db.sqlite3` en la raíz del proyecto. En
 producción, los datos viven en el PostgreSQL indicado por `DATABASE_URL`; los archivos

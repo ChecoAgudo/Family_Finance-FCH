@@ -294,6 +294,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .login-help { display: flex; justify-content: flex-end; margin-top: -6px; }
 .login-help a, .login-register { color: #85d9f3; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .login-error { color: #ffc1c4; font-size: 13px; }
+.login-oauth-note { margin: 18px 0 0; color: #bdcce4; font-size: 12px; line-height: 1.5; text-align: center; }
 .login-form .button { min-height: 48px; margin-top: 2px; font-size: 15px; }
 .login-register { display: block; margin-top: 21px; text-align: center; }
 .delete-card { width: min(100%, 540px); margin: 6vh auto 0; }
@@ -381,7 +382,8 @@ html[data-theme="light"] .guest-shell { background: radial-gradient(ellipse at 8
 html[data-theme="light"] .login-panel { border-color: var(--line); color: var(--ink); background: #ffffffed; }
 html[data-theme="light"] .login-brand h1 { color: #16478d; }
 html[data-theme="light"] .login-subtitle,
-html[data-theme="light"] .login-form label { color: var(--muted); }
+html[data-theme="light"] .login-form label,
+html[data-theme="light"] .login-oauth-note { color: var(--muted); }
 html[data-theme="light"] .login-help a,
 html[data-theme="light"] .login-register { color: #1167c9; }
 

@@ -2,6 +2,7 @@ import json
 from datetime import date
 from decimal import Decimal
 
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -51,6 +52,12 @@ class AccountsAndSpacesTests(TestCase):
         self.assertFalse(usuario.is_staff)
         self.assertFalse(usuario.is_superuser)
 
+    @override_settings(GOOGLE_OAUTH_ENABLED=False)
+    def test_login_explains_when_google_oauth_is_not_configured(self):
+        response = self.client.get(reverse("login"))
+
+        self.assertContains(response, "Google aún no está configurado")
+
     @override_settings(
         GOOGLE_OAUTH_ENABLED=True,
         SOCIALACCOUNT_PROVIDERS={
@@ -70,6 +77,19 @@ class AccountsAndSpacesTests(TestCase):
         inicio_oauth = self.client.post("/oauth/google/login/")
         self.assertEqual(inicio_oauth.status_code, 302)
         self.assertTrue(inicio_oauth["Location"].startswith("https://accounts.google.com/"))
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_password_reset_sends_email_for_an_active_local_account(self):
+        self.crear_usuario("recuperacion", email="persona@example.com")
+
+        response = self.client.post(
+            reverse("password_reset"),
+            {"email": "persona@example.com"},
+        )
+
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["persona@example.com"])
 
     def test_group_data_is_visible_only_to_members_and_selected_space(self):
         propietario = self.crear_usuario("propietario")
