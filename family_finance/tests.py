@@ -1,0 +1,74 @@
+import json
+from datetime import date
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.test import RequestFactory, TestCase
+
+from accounts.models import Usuario
+from finanzas.models import Categoria, Movimiento
+from family_finance.views import dashboard
+from servicios.models import RegistroServicio, TipoServicio
+
+
+class DashboardServiciosTests(TestCase):
+    def setUp(self):
+        self.usuario = Usuario.objects.create_user(username="familiar", password="test-pass")
+
+    def obtener_series(self):
+        request = RequestFactory().get("/")
+        request.user = self.usuario
+        with patch("family_finance.views.render", side_effect=lambda _request, _template, context: context):
+            contexto = dashboard(request)
+        return json.loads(contexto["chart_servicios"])["series"]
+
+    @patch("family_finance.views.timezone.localdate", return_value=date(2026, 12, 12))
+    def test_chart_uses_monthly_expense_movements_when_no_service_record_exists(self, _localdate):
+        luz = Categoria.objects.create(nombre="Luz", tipo=Categoria.Tipo.EGRESO)
+        internet = Categoria.objects.create(nombre="Internet", tipo=Categoria.Tipo.EGRESO)
+        Movimiento.objects.create(
+            categoria=luz,
+            usuario=self.usuario,
+            monto=Decimal("50.00"),
+            fecha=date(2026, 11, 5),
+        )
+        Movimiento.objects.create(
+            categoria=luz,
+            usuario=self.usuario,
+            monto=Decimal("25.00"),
+            fecha=date(2026, 11, 20),
+        )
+        Movimiento.objects.create(
+            categoria=internet,
+            usuario=self.usuario,
+            monto=Decimal("80.00"),
+            fecha=date(2026, 10, 10),
+        )
+
+        series = self.obtener_series()
+        por_tipo = {item["etiqueta"]: item["datos"] for item in series}
+
+        self.assertEqual(por_tipo["Luz"][4], 75.0)
+        self.assertEqual(por_tipo["Internet"][3], 80.0)
+        self.assertIsNone(por_tipo["Agua"][4])
+
+    @patch("family_finance.views.timezone.localdate", return_value=date(2026, 12, 12))
+    def test_monthly_service_record_takes_precedence_over_expense_movements(self, _localdate):
+        luz = Categoria.objects.create(nombre="Luz", tipo=Categoria.Tipo.EGRESO)
+        RegistroServicio.objects.create(
+            tipo=TipoServicio.LUZ,
+            monto=Decimal("100.00"),
+            mes=11,
+            anio=2026,
+        )
+        Movimiento.objects.create(
+            categoria=luz,
+            usuario=self.usuario,
+            monto=Decimal("50.00"),
+            fecha=date(2026, 11, 5),
+        )
+
+        series = self.obtener_series()
+        luz_serie = next(item for item in series if item["etiqueta"] == "Luz")
+
+        self.assertEqual(luz_serie["datos"][4], 100.0)

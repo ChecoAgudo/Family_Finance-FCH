@@ -1,5 +1,6 @@
 import json
 from calendar import month_abbr
+from datetime import date
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
@@ -64,14 +65,48 @@ def dashboard(request):
         .order_by("-total")
     )
 
-    # Línea de servicios básicos: Luz, Agua, Gas, Internet (Mercado va aparte, es flujo de caja).
+    # Línea de servicios básicos: usa los movimientos cuando no hay un registro mensual dedicado.
     tipos_linea = [t for t in TipoServicio.choices if t[0] != TipoServicio.MERCADO]
+    periodos = set(meses)
+    registros_servicio = {
+        (registro["tipo"], registro["anio"], registro["mes"]): float(registro["monto"])
+        for registro in RegistroServicio.objects.filter(
+            anio__in={anio for anio, _ in meses},
+            mes__in={mes for _, mes in meses},
+        ).values("tipo", "anio", "mes", "monto")
+        if (registro["anio"], registro["mes"]) in periodos
+    }
+
+    inicio = date(meses[0][0], meses[0][1], 1)
+    ultimo_anio, ultimo_mes = meses[-1]
+    if ultimo_mes == 12:
+        fin_exclusivo = date(ultimo_anio + 1, 1, 1)
+    else:
+        fin_exclusivo = date(ultimo_anio, ultimo_mes + 1, 1)
+
+    movimientos_servicio = {
+        (
+            movimiento["categoria__nombre"],
+            movimiento["fecha__year"],
+            movimiento["fecha__month"],
+        ): float(movimiento["total"])
+        for movimiento in Movimiento.objects.filter(
+            tipo=Categoria.Tipo.EGRESO,
+            categoria__nombre__in=[etiqueta for _, etiqueta in tipos_linea],
+            fecha__gte=inicio,
+            fecha__lt=fin_exclusivo,
+        )
+        .values("categoria__nombre", "fecha__year", "fecha__month")
+        .annotate(total=Sum("monto"))
+    }
+
     series_servicios = []
     for valor, etiqueta in tipos_linea:
         datos = []
         for y, m in meses:
-            registro = RegistroServicio.objects.filter(tipo=valor, anio=y, mes=m).first()
-            datos.append(float(registro.monto) if registro else None)
+            monto_registro = registros_servicio.get((valor, y, m))
+            monto_movimientos = movimientos_servicio.get((etiqueta, y, m))
+            datos.append(monto_registro if monto_registro is not None else monto_movimientos)
         series_servicios.append({"etiqueta": etiqueta, "datos": datos})
 
     contexto = {
