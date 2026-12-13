@@ -1,4 +1,4 @@
-# Fase 5 — Acceso en red local y despliegue en la nube (gratis)
+# Fase 5 — Acceso en red local y despliegue en la nube (con opciones gratuitas)
 
 ## 1. Acceso desde los celulares de la familia (Wi-Fi de casa)
 
@@ -26,6 +26,11 @@
    Las migraciones nuevas conservan los registros actuales y los asignan a espacios
    personales antes de activar la separación por usuario.
 
+**Importante:** definir `DATABASE_URL` cambia a qué base se conecta Django, pero no
+copia automáticamente registros de `db.sqlite3` a Neon. Si ya hay datos que deban
+conservarse, haz una exportación/importación controlada y verifica los recuentos antes
+de apuntar el servicio al nuevo PostgreSQL.
+
 ## 3. Imágenes en la nube: Cloudinary (recibos y comprobantes)
 
 1. Crea una cuenta gratuita en [cloudinary.com](https://cloudinary.com).
@@ -39,8 +44,20 @@
    ```
 4. `settings.py` ya cambia el storage de archivos automáticamente cuando `USE_CLOUDINARY=True`.
    En desarrollo local, deja `USE_CLOUDINARY=False` (usa `/media/` local).
+   Los archivos nuevos se suben como activos **authenticated**. La aplicación comprueba
+   la membresía del espacio antes de entregar el recibo y genera un enlace Cloudinary
+   firmado que caduca en cinco minutos.
+5. Si ya tenías imágenes en Cloudinary, primero respalda la base de datos. Con las
+   credenciales configuradas, ejecuta `python manage.py secure_cloudinary_assets` para
+   contar los archivos guardados y luego
+   `python manage.py secure_cloudinary_assets --apply` para cambiar su entrega a
+   `authenticated` e invalidar las URL públicas almacenadas en caché. La invalidación
+   puede tardar unos minutos. Los enlaces firmados se pueden compartir mientras no
+   hayan caducado; por eso duran solo cinco minutos. El comando requiere que esas
+   imágenes ya estén en Cloudinary. Los archivos que solo existen en tu carpeta local
+   `media/` deben cargarse a Cloudinary antes de importar sus registros a producción.
 
-## 4. Desplegar en Render (gratis)
+## 4. Desplegar en Render
 
 1. Sube el proyecto a un repositorio de GitHub (ver sección de Git más abajo).
 2. En [render.com](https://render.com) → New → Web Service → conecta el repo.
@@ -56,16 +73,73 @@
    python manage.py seed_roles
    python manage.py seed_categorias
    ```
+6. Ejecuta `python manage.py check --deploy` con el mismo conjunto de variables antes
+   de habilitar el sitio. Confirma que el dominio abre por HTTPS y que el proxy informa
+   correctamente el protocolo; solo entonces conserva el HSTS de un año que se activa
+   por defecto con `DEBUG=False`.
 
-## 5. Resumen de variables de entorno en producción
+## 5. Qué poner en las variables y dónde obtenerlo
+
+En desarrollo, copia `.env.example` a `.env` y edita el archivo local. En producción,
+añade cada valor en el panel **Environment** del servicio, no subas `.env` al
+repositorio ni copies credenciales en el código.
+
+1. **`SECRET_KEY`**: genera una clave nueva desde PowerShell, en la carpeta del
+   proyecto:
+   ```
+   .\venv\Scripts\python.exe -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+   ```
+   Pega el resultado como secreto privado. En producción `SECRET_KEY` es obligatoria;
+   el servidor rechaza la clave de ejemplo y claves de menos de 50 caracteres.
+2. **`DEBUG=False`**: escribe `False` tal cual, sin comillas. Al estar en producción,
+   el proyecto activa HTTPS, cookies seguras y HSTS por defecto.
+3. **`ALLOWED_HOSTS`**: copia el hostname que Render muestra para el servicio, sin
+   `https://` ni rutas, por ejemplo `tu-app.onrender.com`. Si agregas un dominio
+   propio, sepáralos con coma. No uses `*` en producción.
+4. **`TRUST_PROXY_SSL_HEADER=True`**: úsalo en Render, cuyo proxy termina TLS antes de
+   llegar a Django. No lo actives detrás de un proxy que no controles. El redirect a
+   HTTPS y las cookies seguras se configuran automáticamente al usar `DEBUG=False`.
+5. **`DATABASE_URL`**: crea una base PostgreSQL en Neon y copia la cadena de conexión
+   que aparece en **Connect**. Si ofrece una conexión pooled, usa la recomendada para
+   aplicaciones; conserva los parámetros TLS proporcionados por el proveedor. Pega la
+   cadena completa solo en los secretos del servicio. No elijas SQLite para Render:
+   su disco gratuito es efímero.
+6. **Cloudinary**: en el Dashboard de Cloudinary abre el entorno del producto y copia
+   **Cloud name**, **API Key** y **API Secret**. Configura esos tres valores y
+   `USE_CLOUDINARY=True`. El secreto nunca se publica ni se comparte. Deja
+   `USE_CLOUDINARY=False` para desarrollo local.
+7. **Correo y Google OAuth** son opcionales para desplegar. Para correos de recuperación,
+   consulta la sección 8. Para OAuth, registra el dominio y callback descritos en la
+   sección 7.
+
+Ejemplo mínimo de variables del servicio (reemplaza los marcadores por los valores de
+tus proveedores; no pegues estos marcadores literalmente):
+
+```env
+SECRET_KEY=CLAVE_ALEATORIA_GENERADA
+DEBUG=False
+ALLOWED_HOSTS=tu-app.onrender.com
+TRUST_PROXY_SSL_HEADER=True
+DATABASE_URL=postgresql://USUARIO:CLAVE@HOST/BASE?sslmode=require
+USE_CLOUDINARY=True
+CLOUDINARY_CLOUD_NAME=TU_CLOUD_NAME
+CLOUDINARY_API_KEY=TU_API_KEY
+CLOUDINARY_API_SECRET=TU_API_SECRET
+```
+
+En Render configura cada línea por separado en **Environment**. Las URLs de base de
+datos, las claves de Cloudinary y la `SECRET_KEY` son credenciales privadas.
+
+## 6. Resumen de variables de entorno en producción
 
 | Variable | Valor en producción |
 |---|---|
-| `SECRET_KEY` | una clave larga y secreta (no la de desarrollo) |
+| `SECRET_KEY` | clave aleatoria recién generada, mínimo 50 caracteres |
 | `DEBUG` | `False` |
 | `ALLOWED_HOSTS` | el dominio que te da Render, ej. `finanzas-familia.onrender.com` |
 | `TRUST_PROXY_SSL_HEADER` | `True` solo si la app está detrás de un proxy confiable |
 | `DATABASE_URL` | la cadena de Neon/Supabase |
+| `SECURE_HSTS_SECONDS` | por defecto 31536000 en producción; solo reducir mientras se verifica HTTPS |
 | `GOOGLE_OAUTH_CLIENT_ID` | ID de cliente OAuth de Google (opcional) |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | secreto OAuth de Google (opcional) |
 | `EMAIL_BACKEND` | `django.core.mail.backends.smtp.EmailBackend` |
@@ -78,12 +152,17 @@
 | `USE_CLOUDINARY` | `True` |
 | `CLOUDINARY_*` | tus credenciales de Cloudinary |
 
-## 6. Registro, grupos y acceso con Google
+Los cambios de HSTS se deben hacer únicamente después de verificar que todo el dominio
+funciona por HTTPS. `SECURE_HSTS_INCLUDE_SUBDOMAINS` y `SECURE_HSTS_PRELOAD` permanecen
+desactivados de forma deliberada: solo actívalos si todos los subdominios también
+soportan HTTPS permanentemente.
+
+## 7. Registro, grupos y acceso con Google
 
 - Los usuarios pueden registrarse en `/cuentas/registro/`; cada cuenta obtiene un
   espacio personal privado. En **Espacios financieros** se crean grupos y se comparte
-  el código de invitación con quienes deben acceder. Todos los miembros pueden
-  registrar y administrar las finanzas del grupo.
+  el código de invitación con quienes deben acceder. Los miembros pueden registrar y
+  corregir movimientos del espacio activo; solo un administrador puede borrarlos.
 - El administrador de cuentas activa o desactiva usuarios. Desactivar bloquea el
   acceso, pero conserva las finanzas personales y las operaciones creadas en grupos.
 - Para activar Google, crea un cliente OAuth de tipo Web en Google Cloud y configura
@@ -104,7 +183,7 @@
   confiable que establezca `X-Forwarded-Proto`. El login enlaza automáticamente una
   cuenta local únicamente cuando Google devuelve ese mismo correo como verificado.
 
-## 7. Restablecimiento de contraseña por correo
+## 8. Restablecimiento de contraseña por correo
 
 Django no envía correo por tener un campo de email. Necesita un servidor SMTP. Sin
 credenciales, en desarrollo el proyecto usa el backend de consola: imprime el correo
@@ -149,7 +228,34 @@ Las cuentas creadas únicamente con Google normalmente no tienen contraseña loc
 deben iniciar sesión con Google. Si una persona registró una cuenta local, el correo
 de restablecimiento solo llegará al email guardado en esa cuenta.
 
-## 8. Persistencia y respaldos
+## 9. Costos y límites de las opciones gratuitas
+
+Se puede empezar con servicios gratuitos, pero no se garantiza que toda la aplicación
+sea gratuita para siempre ni que el plan gratis sea apropiado para datos financieros
+de producción. Límites y precios cambian; revisa las páginas oficiales antes de
+desplegar:
+
+- **Render Free** no tiene disco persistente para la base SQLite ni las imágenes. El
+  servicio web se duerme tras 15 minutos sin tráfico y tarda alrededor de un minuto en
+  volver. El plan da 750 horas gratuitas por espacio de trabajo al mes. Render indica
+  que sus instancias gratuitas son para pruebas y proyectos personales, no para
+  producción. [Límites oficiales de Render](https://render.com/docs/free).
+- **Neon Free** ofrece actualmente 100 CU-horas, 1 GB de PostgreSQL y 5 GB de tráfico
+  mensual por proyecto; el cómputo se pausa después de cinco minutos sin uso y se
+  suspende si se agota la cuota. [Límites oficiales de Neon](https://neon.com/faqs/free-plan-limits-and-quotas).
+- **Cloudinary Free** ofrece actualmente 25 créditos mensuales compartidos: un crédito
+  equivale a 1 GB de almacenamiento, 1 GB de entrega o 1000 transformaciones. Vigila
+  el consumo de fotos y tráfico. [Planes oficiales de Cloudinary](https://cloudinary.com/documentation/pricing.md).
+- **Email Gmail y Google OAuth** pueden usarse sin una factura para un proyecto pequeño,
+  sujetos a las cuotas, políticas y condiciones de Google. Un dominio propio puede
+  tener costo aparte.
+
+Para una prueba de bajo tráfico, Render + Neon + Cloudinary pueden mantenerse dentro
+de sus cuotas gratuitas; el servicio puede dormirse o suspenderse al superar límites.
+Antes de guardar información financiera real, configura respaldos y evalúa un plan con
+persistencia, disponibilidad y soporte acordes al riesgo.
+
+## 10. Persistencia y respaldos
 
 En desarrollo, la base SQLite se guarda en `db.sqlite3` en la raíz del proyecto. En
 producción, los datos viven en el PostgreSQL indicado por `DATABASE_URL`; los archivos

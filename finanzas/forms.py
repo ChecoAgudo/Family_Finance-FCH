@@ -18,5 +18,5 @@ class MovimientoForm(forms.ModelForm):
             "fecha": forms.DateInput(attrs={"type": "date"}),
             "descripcion": forms.TextInput(attrs={"placeholder": "Ej. Compra semanal en el mercado"}),
             # accept + capture abren directamente la cámara del celular.
-            "recibo": forms.ClearableFileInput(attrs={"accept": "image/*", "capture": "environment"}),
+            "recibo": forms.FileInput(attrs={"accept": "image/*", "capture": "environment"}),
         }

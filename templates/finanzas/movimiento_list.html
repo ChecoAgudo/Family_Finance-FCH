@@ -41,6 +41,7 @@
           {% if m.tipo == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto }}
         </span>
         <div class="movement-actions">
+          <a href="{% url 'finanzas:movimiento_update' m.id %}" class="text-link">Editar</a>
           {% if m.recibo %}
             <button type="button" class="text-link" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')">Ver recibo</button>
           {% endif %}
@@ -49,7 +50,7 @@
       </article>
       {% if m.recibo %}
         <div id="modal-{{ m.id }}" class="receipt-modal hidden" onclick="this.classList.add('hidden')" role="dialog" aria-label="Recibo de {{ m.categoria.nombre }}">
-          <img src="{{ m.recibo.url }}" alt="Recibo de {{ m.categoria.nombre }}">
+          <img src="{% url 'finanzas:movimiento_receipt' m.id %}" alt="Recibo de {{ m.categoria.nombre }}">
         </div>
       {% endif %}
     {% empty %}

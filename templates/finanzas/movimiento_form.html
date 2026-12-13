@@ -1,10 +1,14 @@
 {% extends "base.html" %}
 {% load widget_tweaks %}
-{% block title %}Nuevo movimiento | Finanzas Hogar{% endblock %}
+{% block title %}{% if object %}Editar movimiento{% else %}Nuevo movimiento{% endif %} | Finanzas Hogar{% endblock %}
 {% block content %}
 <div class="page">
   <header class="page-header">
-    <div><div class="eyebrow">Caja familiar</div><h1>Registrar movimiento</h1><p>Ingresa los datos del movimiento</p></div>
+    <div>
+      <div class="eyebrow">Caja familiar</div>
+      <h1>{% if object %}Editar movimiento{% else %}Registrar movimiento{% endif %}</h1>
+      <p>{% if object %}Corrige los datos del movimiento{% else %}Ingresa los datos del movimiento{% endif %}</p>
+    </div>
   </header>
   <form method="post" enctype="multipart/form-data" class="form-card">
     {% csrf_token %}
@@ -13,12 +17,15 @@
         <div>
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field|add_class:"form-control" }}
+          {% if object and field.name == "recibo" and object.recibo %}
+            <p><a class="text-link" href="{% url 'finanzas:movimiento_receipt' object.pk %}" target="_blank" rel="noopener">Ver recibo actual</a></p>
+          {% endif %}
           {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
         </div>
       {% endfor %}
     </div>
     <div class="form-actions">
-      <button type="submit" class="button">Guardar movimiento</button>
+      <button type="submit" class="button">{% if object %}Guardar cambios{% else %}Guardar movimiento{% endif %}</button>
       <a href="{% url 'finanzas:movimiento_list' %}" class="button-secondary">Cancelar</a>
     </div>
   </form>

@@ -1,11 +1,17 @@
 import json
+from io import BytesIO, StringIO
+from tempfile import TemporaryDirectory
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core import mail
+from django.core.files.base import ContentFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from .models import EspacioFinanciero, MembresiaEspacio, Usuario
 from finanzas.models import Categoria, Movimiento
@@ -186,6 +192,188 @@ class AccountsAndSpacesTests(TestCase):
         self.assertEqual(len(respuesta_servicios.context["registros"]), 0)
         self.assertEqual(len(respuesta_inversiones.context["inversiones"]), 0)
         self.assertEqual(respuesta_detalle.status_code, 404)
+
+    def test_movement_can_be_edited_only_in_the_active_financial_space(self):
+        usuario = self.crear_usuario("editar-movimiento")
+        externo = self.crear_usuario("externo-edicion")
+        espacio = usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
+        categoria_egreso = Categoria.objects.create(nombre="Gasto original", tipo=Categoria.Tipo.EGRESO)
+        categoria_ingreso = Categoria.objects.create(nombre="Ingreso corregido", tipo=Categoria.Tipo.INGRESO)
+        movimiento = self.crear_movimiento(usuario, espacio, categoria_egreso, "25.00")
+        fecha = timezone.localdate().isoformat()
+        url_edicion = reverse("finanzas:movimiento_update", args=[movimiento.pk])
+
+        self.client.force_login(usuario)
+        respuesta_formulario = self.client.get(url_edicion)
+        self.assertEqual(respuesta_formulario.status_code, 200)
+        self.assertContains(respuesta_formulario, "Editar movimiento")
+        self.assertContains(respuesta_formulario, "Guardar cambios")
+        self.assertContains(
+            self.client.get(reverse("finanzas:movimiento_list")),
+            reverse("finanzas:movimiento_update", args=[movimiento.pk]),
+        )
+        respuesta = self.client.post(
+            url_edicion,
+            {
+                "categoria": categoria_ingreso.pk,
+                "monto": "35.50",
+                "descripcion": "Dato corregido",
+                "fecha": fecha,
+                "usuario": externo.pk,
+                "espacio": externo.espacios_financieros.get(
+                    tipo=EspacioFinanciero.Tipo.PERSONAL
+                ).pk,
+                "tipo": Categoria.Tipo.EGRESO,
+            },
+        )
+
+        self.assertRedirects(respuesta, reverse("finanzas:movimiento_list"))
+        movimiento.refresh_from_db()
+        self.assertEqual(movimiento.categoria, categoria_ingreso)
+        self.assertEqual(movimiento.monto, Decimal("35.50"))
+        self.assertEqual(movimiento.descripcion, "Dato corregido")
+        self.assertEqual(movimiento.tipo, Categoria.Tipo.INGRESO)
+        self.assertEqual(movimiento.usuario, usuario)
+        self.assertEqual(movimiento.espacio, espacio)
+
+        self.client.force_login(externo)
+        respuesta_ajena = self.client.get(url_edicion)
+        self.assertEqual(respuesta_ajena.status_code, 404)
+
+    def test_only_admin_can_delete_movements_in_a_shared_space(self):
+        administrador = self.crear_usuario(
+            "admin-caja",
+            rol=Usuario.Rol.ADMIN,
+            is_staff=True,
+        )
+        familiar = self.crear_usuario("familiar-caja")
+        espacio = EspacioFinanciero.objects.create(
+            nombre="Caja compartida",
+            tipo=EspacioFinanciero.Tipo.GRUPAL,
+            propietario=administrador,
+        )
+        MembresiaEspacio.objects.create(
+            espacio=espacio,
+            usuario=administrador,
+            es_propietario=True,
+        )
+        MembresiaEspacio.objects.create(espacio=espacio, usuario=familiar)
+        categoria = Categoria.objects.create(nombre="Gasto compartido", tipo=Categoria.Tipo.EGRESO)
+        movimiento = self.crear_movimiento(administrador, espacio, categoria, "18.00")
+        url_eliminacion = reverse("finanzas:movimiento_delete", args=[movimiento.pk])
+
+        self.client.force_login(familiar)
+        self.client.post(
+            reverse("accounts:seleccionar_espacio"),
+            {"espacio_id": espacio.pk},
+        )
+        respuesta_familiar = self.client.post(url_eliminacion)
+        self.assertRedirects(respuesta_familiar, reverse("dashboard"))
+        self.assertTrue(Movimiento.objects.filter(pk=movimiento.pk).exists())
+
+        self.client.force_login(administrador)
+        self.client.post(
+            reverse("accounts:seleccionar_espacio"),
+            {"espacio_id": espacio.pk},
+        )
+        respuesta_admin = self.client.post(url_eliminacion)
+        self.assertRedirects(respuesta_admin, reverse("finanzas:movimiento_list"))
+        self.assertFalse(Movimiento.objects.filter(pk=movimiento.pk).exists())
+
+    def test_receipt_download_requires_active_space_membership(self):
+        usuario = self.crear_usuario("recibo-propietario")
+        externo = self.crear_usuario("recibo-externo")
+        espacio = usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
+        categoria = Categoria.objects.create(nombre="Compra con recibo", tipo=Categoria.Tipo.EGRESO)
+        movimiento = self.crear_movimiento(usuario, espacio, categoria, "12.00")
+        Movimiento.objects.filter(pk=movimiento.pk).update(recibo="recibos/privado.jpg")
+        url_recibo = reverse("finanzas:movimiento_receipt", args=[movimiento.pk])
+
+        self.client.force_login(externo)
+        respuesta = self.client.get(url_recibo)
+
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_local_receipts_are_served_through_the_authorized_view(self):
+        usuario = self.crear_usuario("recibo-local")
+        espacio = usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
+        categoria = Categoria.objects.create(nombre="Recibo local", tipo=Categoria.Tipo.EGRESO)
+        movimiento = self.crear_movimiento(usuario, espacio, categoria, "9.00")
+        buffer = BytesIO()
+        Image.new("RGB", (4, 4), color="white").save(buffer, format="JPEG")
+
+        self.client.force_login(usuario)
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root, USE_CLOUDINARY=False):
+                movimiento.recibo.save(
+                    "recibo.jpg",
+                    ContentFile(buffer.getvalue()),
+                    save=True,
+                )
+                respuesta = self.client.get(
+                    reverse("finanzas:movimiento_receipt", args=[movimiento.pk])
+                )
+                contenido = b"".join(respuesta.streaming_content)
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta["Content-Type"], "image/jpeg")
+        self.assertTrue(contenido.startswith(b"\xff\xd8"))
+
+    @override_settings(USE_CLOUDINARY=True)
+    @patch("family_finance.storage.private_download_url", return_value="https://media.example/private")
+    def test_cloudinary_receipts_use_temporary_authenticated_delivery(self, private_download_url):
+        usuario = self.crear_usuario("recibo-cloudinary")
+        espacio = usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
+        categoria = Categoria.objects.create(nombre="Recibo cloud", tipo=Categoria.Tipo.EGRESO)
+        movimiento = self.crear_movimiento(usuario, espacio, categoria, "11.00")
+        Movimiento.objects.filter(pk=movimiento.pk).update(recibo="recibos/seguro/recibo")
+
+        self.client.force_login(usuario)
+        respuesta = self.client.get(
+            reverse("finanzas:movimiento_receipt", args=[movimiento.pk])
+        )
+
+        self.assertRedirects(
+            respuesta,
+            "https://media.example/private",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(private_download_url.call_args.args, ("recibos/seguro/recibo", "jpg"))
+        self.assertEqual(private_download_url.call_args.kwargs["type"], "authenticated")
+        self.assertGreater(private_download_url.call_args.kwargs["expires_at"], int(timezone.now().timestamp()))
+
+    @override_settings(USE_CLOUDINARY=True)
+    @patch("finanzas.management.commands.secure_cloudinary_assets.api.resource")
+    @patch("finanzas.management.commands.secure_cloudinary_assets.uploader.rename")
+    def test_existing_cloudinary_assets_migrate_only_when_apply_is_requested(
+        self,
+        rename,
+        resource,
+    ):
+        usuario = self.crear_usuario("recibo-migracion")
+        espacio = usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
+        categoria = Categoria.objects.create(nombre="Recibo migracion", tipo=Categoria.Tipo.EGRESO)
+        movimiento = self.crear_movimiento(usuario, espacio, categoria, "13.00")
+        Movimiento.objects.filter(pk=movimiento.pk).update(recibo="recibos/antiguos/recibo")
+        salida = StringIO()
+
+        call_command("secure_cloudinary_assets", stdout=salida)
+
+        self.assertIn("se encontraron 1 archivos", salida.getvalue())
+        resource.assert_not_called()
+        rename.assert_not_called()
+
+        resource.return_value = {"type": "upload"}
+        call_command("secure_cloudinary_assets", "--apply", stdout=StringIO())
+
+        rename.assert_called_once_with(
+            "recibos/antiguos/recibo",
+            "recibos/antiguos/recibo",
+            type="upload",
+            to_type="authenticated",
+            resource_type="image",
+            invalidate=True,
+        )
 
     def test_administrator_deactivates_account_without_deleting_financial_records(self):
         administrador = self.crear_usuario(

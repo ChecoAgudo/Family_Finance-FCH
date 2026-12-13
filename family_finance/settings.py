@@ -7,18 +7,52 @@ y migrar sin fricciones a PostgreSQL (Neon/Supabase) en producción.
 from pathlib import Path
 import dj_database_url
 from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ------------------------------------------------------------------
 # Seguridad
 # ------------------------------------------------------------------
-SECRET_KEY = config("SECRET_KEY", default="inseguro-solo-para-desarrollo-cambiar")
 DEBUG = config("DEBUG", default=True, cast=bool)
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=Csv())
+SECRET_KEY = config("SECRET_KEY", default="")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Define una SECRET_KEY segura antes de desplegar.")
+    SECRET_KEY = "solo-desarrollo-no-usar-en-produccion"
+if not DEBUG and (
+    len(SECRET_KEY) < 50
+    or SECRET_KEY in {
+        "solo-desarrollo-no-usar-en-produccion",
+        "inseguro-solo-para-desarrollo-cambiar",
+        "cambia-esta-clave-por-una-generada-con-get_random_secret_key",
+    }
+):
+    raise ImproperlyConfigured("Reemplaza la SECRET_KEY de ejemplo por una clave única.")
+if not DEBUG and "*" in ALLOWED_HOSTS:
+    raise ImproperlyConfigured("ALLOWED_HOSTS debe enumerar los dominios permitidos en producción.")
+
 TRUST_PROXY_SSL_HEADER = config("TRUST_PROXY_SSL_HEADER", default=False, cast=bool)
 if TRUST_PROXY_SSL_HEADER:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=not DEBUG, cast=bool)
+SESSION_COOKIE_SECURE = config("SESSION_COOKIE_SECURE", default=not DEBUG, cast=bool)
+CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=not DEBUG, cast=bool)
+CSRF_COOKIE_HTTPONLY = True
+SECURE_HSTS_SECONDS = config(
+    "SECURE_HSTS_SECONDS",
+    default=31536000 if not DEBUG else 0,
+    cast=int,
+)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
+    "SECURE_HSTS_INCLUDE_SUBDOMAINS",
+    default=False,
+    cast=bool,
+)
+SECURE_HSTS_PRELOAD = config("SECURE_HSTS_PRELOAD", default=False, cast=bool)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
 
 # ------------------------------------------------------------------
 # Aplicaciones
@@ -196,6 +230,10 @@ if USE_CLOUDINARY:
         "API_KEY": config("CLOUDINARY_API_KEY", default=""),
         "API_SECRET": config("CLOUDINARY_API_SECRET", default=""),
     }
-    DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"
+    if not all(CLOUDINARY_STORAGE.values()):
+        raise ImproperlyConfigured(
+            "USE_CLOUDINARY=True requiere CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET."
+        )
+    DEFAULT_FILE_STORAGE = "family_finance.cloudinary_storage.AuthenticatedMediaCloudinaryStorage"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

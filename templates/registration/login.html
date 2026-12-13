@@ -25,7 +25,7 @@
     <div class="login-help"><a href="{% url 'password_reset' %}">¿Olvidé mi contraseña?</a></div>
     <button type="submit" class="button">Iniciar sesión</button>
   </form>
-  <p class="login-help">¿Aún no tienes cuenta? <a href="{% url 'accounts:registro' %}">Crear cuenta personal</a></p>
+  <p class="login-register">¿Aún no tienes cuenta? <a href="{% url 'accounts:registro' %}">Crear cuenta personal</a></p>
   {% if google_oauth_enabled %}
     <form method="post" action="{% provider_login_url 'google' process='login' %}" class="login-form">
       {% csrf_token %}
