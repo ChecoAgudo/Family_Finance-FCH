@@ -115,3 +115,27 @@ class Movimiento(models.Model):
         if mes:
             qs = qs.filter(fecha__month=mes)
         return qs.aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
+
+
+class ActividadMovimiento(models.Model):
+    class Accion(models.TextChoices):
+        EDITADO = "EDITADO", "Editado"
+        ELIMINADO = "ELIMINADO", "Eliminado"
+
+    espacio = models.ForeignKey(
+        EspacioFinanciero,
+        on_delete=models.CASCADE,
+        related_name="actividad_movimientos",
+    )
+    accion = models.CharField(max_length=10, choices=Accion.choices)
+    actor = models.CharField(max_length=150)
+    detalle = models.CharField(max_length=255)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado_en"]
+        verbose_name = "Actividad de movimiento"
+        verbose_name_plural = "Actividad de movimientos"
+
+    def __str__(self) -> str:
+        return f"{self.get_accion_display()} · {self.actor} · {self.detalle}"

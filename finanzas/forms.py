@@ -14,6 +14,11 @@ class MovimientoForm(forms.ModelForm):
             "fecha": "Fecha",
             "recibo": "Foto del recibo",
         }
+        error_messages = {
+            "categoria": {"required": "Debes seleccionar una categoría."},
+            "monto": {"required": "Debes indicar un monto."},
+            "fecha": {"required": "Debes indicar una fecha."},
+        }
         widgets = {
             "fecha": forms.DateInput(attrs={"type": "date"}),
             "descripcion": forms.TextInput(attrs={"placeholder": "Ej. Compra semanal en el mercado"}),

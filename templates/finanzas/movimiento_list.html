@@ -27,6 +27,24 @@
     </nav>
   </div>
 
+  {% if actividad_movimientos %}
+    <section class="surface movement-activity" aria-label="Actividad reciente">
+      <div class="section-heading">
+        <div><h2>Actividad reciente</h2><p>Ediciones y eliminaciones en este espacio financiero</p></div>
+      </div>
+      <ul>
+        {% for actividad in actividad_movimientos %}
+          <li>
+            <strong>{{ actividad.actor }}</strong>
+            {{ actividad.get_accion_display|lower }} el movimiento
+            <strong>{{ actividad.detalle }}</strong>
+            <time datetime="{{ actividad.creado_en|date:'c' }}">{{ actividad.creado_en|date:"d M Y H:i" }}</time>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
   <section class="surface movement-list" aria-label="Movimientos registrados">
     <div class="movement-header">
       <span>Fecha</span><span>Categoría</span><span>Descripción</span><span>Miembro</span><span style="text-align:right;">Monto</span><span>Recibo / Acciones</span>

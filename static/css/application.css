@@ -269,6 +269,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
 .pagination { display: flex; justify-content: center; gap: 18px; margin-top: 18px; }
 .pagination a { color: #1167c9; font-size: 13px; font-weight: 650; text-decoration: none; }
+.form-error-summary { margin: 0 0 16px; color: #c93c47; font-size: 14px; font-weight: 650; }
+.movement-activity { margin-bottom: 16px; }
+.movement-activity ul { display: grid; gap: 10px; margin: 0; padding-left: 20px; }
+.movement-activity li { color: var(--muted); font-size: 13px; }
+.movement-activity time { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
 .message-stack { display: grid; gap: 8px; width: min(100%, 1500px); margin: 0 auto 16px; }
 .guest-messages { width: min(100%, 480px); }
 .message { padding: 12px 15px; border: 1px solid #bde8d6; border-radius: 10px; color: #117a59; background: #eafaf3; font-size: 13px; }

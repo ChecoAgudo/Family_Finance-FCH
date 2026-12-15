@@ -12,6 +12,9 @@
   </header>
   <form method="post" enctype="multipart/form-data" class="form-card">
     {% csrf_token %}
+    {% if form.errors %}
+      <p class="form-error-summary" role="alert">No se guardaron los cambios. Revisa los campos obligatorios y corrige los errores indicados.</p>
+    {% endif %}
     <div class="form-fields">
       {% for field in form %}
         <div>

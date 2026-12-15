@@ -1,25 +1,23 @@
+from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
-from accounts.mixins import SoloAdminMixin
 from accounts.space_utils import espacio_actual
 from family_finance.storage import private_media_url
 
 from .forms import MovimientoForm
-from .models import Movimiento
+from .models import ActividadMovimiento, Movimiento
 
 
 class MovimientoListView(LoginRequiredMixin, ListView):
-    """
-    Historial de ingresos/egresos. Admin y Familiar ven el mismo historial
-    (según la consigna), pero solo Admin puede eliminar registros.
-    """
+    """Historial de movimientos y actividad reciente del espacio activo."""
 
     model = Movimiento
     template_name = "finanzas/movimiento_list.html"
@@ -40,6 +38,9 @@ class MovimientoListView(LoginRequiredMixin, ListView):
         ctx = super().get_context_data(**kwargs)
         ctx["saldo_familiar"] = Movimiento.saldo_familiar(espacio_actual(self.request))
         ctx["filtro_tipo"] = self.request.GET.get("tipo", "")
+        ctx["actividad_movimientos"] = ActividadMovimiento.objects.filter(
+            espacio=espacio_actual(self.request)
+        )[:10]
         return ctx
 
 
@@ -70,8 +71,32 @@ class MovimientoUpdateView(LoginRequiredMixin, UpdateView):
         return super().get_queryset().filter(espacio=espacio_actual(self.request))
 
     def form_valid(self, form):
+        cambios = False
+        for name, field in form.fields.items():
+            nuevo_valor = form.cleaned_data[name]
+            valor_actual = form.initial.get(name, getattr(self.object, name))
+            if isinstance(field, forms.FileField):
+                nuevo_valor = getattr(nuevo_valor, "name", nuevo_valor) or None
+                valor_actual = getattr(valor_actual, "name", valor_actual) or None
+            else:
+                valor_actual = field.to_python(valor_actual)
+            if nuevo_valor != valor_actual:
+                cambios = True
+                break
+
+        if not cambios:
+            return HttpResponseRedirect(self.get_success_url())
+
+        with transaction.atomic():
+            self.object = form.save()
+            ActividadMovimiento.objects.create(
+                espacio=self.object.espacio,
+                accion=ActividadMovimiento.Accion.EDITADO,
+                actor=self.request.user.username,
+                detalle=_detalle_movimiento(self.object),
+            )
         messages.success(self.request, "Movimiento actualizado correctamente.")
-        return super().form_valid(form)
+        return HttpResponseRedirect(self.get_success_url())
 
 
 class MovimientoReceiptView(LoginRequiredMixin, View):
@@ -89,8 +114,8 @@ class MovimientoReceiptView(LoginRequiredMixin, View):
         return FileResponse(movimiento.recibo.open("rb"), content_type="image/jpeg")
 
 
-class MovimientoDeleteView(SoloAdminMixin, DeleteView):
-    """Solo administradores pueden eliminar movimientos del espacio activo."""
+class MovimientoDeleteView(LoginRequiredMixin, DeleteView):
+    """Cualquier miembro puede eliminar movimientos del espacio activo."""
 
     model = Movimiento
     template_name = "finanzas/movimiento_confirm_delete.html"
@@ -100,5 +125,23 @@ class MovimientoDeleteView(SoloAdminMixin, DeleteView):
         return super().get_queryset().filter(espacio=espacio_actual(self.request))
 
     def form_valid(self, form):
+        with transaction.atomic():
+            ActividadMovimiento.objects.create(
+                espacio=self.object.espacio,
+                accion=ActividadMovimiento.Accion.ELIMINADO,
+                actor=self.request.user.username,
+                detalle=_detalle_movimiento(self.object),
+            )
+            response = super().form_valid(form)
         messages.success(self.request, "Movimiento eliminado.")
-        return super().form_valid(form)
+        return response
+
+
+def _detalle_movimiento(movimiento):
+    detalle = (
+        f"{movimiento.categoria.nombre} · Bs. {movimiento.monto} · "
+        f"{movimiento.fecha:%d/%m/%Y}"
+    )
+    if movimiento.descripcion:
+        detalle = f"{detalle} · {movimiento.descripcion}"
+    return detalle[:255]

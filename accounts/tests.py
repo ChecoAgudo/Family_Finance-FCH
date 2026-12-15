@@ -8,13 +8,14 @@ from unittest.mock import patch
 from django.core import mail
 from django.core.files.base import ContentFile
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.contrib.messages import get_messages
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
 from .models import EspacioFinanciero, MembresiaEspacio, Usuario
-from finanzas.models import Categoria, Movimiento
+from finanzas.models import ActividadMovimiento, Categoria, Movimiento
 from inversiones.models import Inversion
 from servicios.models import RegistroServicio, TipoServicio
 
@@ -236,17 +237,46 @@ class AccountsAndSpacesTests(TestCase):
         self.assertEqual(movimiento.usuario, usuario)
         self.assertEqual(movimiento.espacio, espacio)
 
+        cliente_sin_cambios = Client()
+        cliente_sin_cambios.force_login(usuario)
+
+        cantidad_actividades = ActividadMovimiento.objects.count()
+        respuesta_sin_cambios = cliente_sin_cambios.post(
+            url_edicion,
+            {
+                "categoria": categoria_ingreso.pk,
+                "monto": "35.50",
+                "descripcion": "Dato corregido",
+                "fecha": fecha,
+            },
+        )
+        self.assertRedirects(respuesta_sin_cambios, reverse("finanzas:movimiento_list"))
+        self.assertFalse(list(get_messages(respuesta_sin_cambios.wsgi_request)))
+        self.assertEqual(ActividadMovimiento.objects.count(), cantidad_actividades)
+
+        respuesta_invalida = self.client.post(
+            url_edicion,
+            {"categoria": "", "monto": "", "descripcion": "", "fecha": ""},
+        )
+        self.assertEqual(respuesta_invalida.status_code, 200)
+        self.assertContains(respuesta_invalida, "No se guardaron los cambios")
+        self.assertContains(respuesta_invalida, "Debes seleccionar una categoría.")
+        movimiento.refresh_from_db()
+        self.assertEqual(movimiento.categoria, categoria_ingreso)
+        self.assertEqual(movimiento.monto, Decimal("35.50"))
+
         self.client.force_login(externo)
         respuesta_ajena = self.client.get(url_edicion)
         self.assertEqual(respuesta_ajena.status_code, 404)
 
-    def test_only_admin_can_delete_movements_in_a_shared_space(self):
+    def test_regular_member_can_delete_and_shared_members_see_who_did_it(self):
         administrador = self.crear_usuario(
             "admin-caja",
             rol=Usuario.Rol.ADMIN,
             is_staff=True,
         )
         familiar = self.crear_usuario("familiar-caja")
+        otro_miembro = self.crear_usuario("otro-miembro-caja")
         espacio = EspacioFinanciero.objects.create(
             nombre="Caja compartida",
             tipo=EspacioFinanciero.Tipo.GRUPAL,
@@ -258,6 +288,7 @@ class AccountsAndSpacesTests(TestCase):
             es_propietario=True,
         )
         MembresiaEspacio.objects.create(espacio=espacio, usuario=familiar)
+        MembresiaEspacio.objects.create(espacio=espacio, usuario=otro_miembro)
         categoria = Categoria.objects.create(nombre="Gasto compartido", tipo=Categoria.Tipo.EGRESO)
         movimiento = self.crear_movimiento(administrador, espacio, categoria, "18.00")
         url_eliminacion = reverse("finanzas:movimiento_delete", args=[movimiento.pk])
@@ -267,18 +298,50 @@ class AccountsAndSpacesTests(TestCase):
             reverse("accounts:seleccionar_espacio"),
             {"espacio_id": espacio.pk},
         )
-        respuesta_familiar = self.client.post(url_eliminacion)
-        self.assertRedirects(respuesta_familiar, reverse("dashboard"))
-        self.assertTrue(Movimiento.objects.filter(pk=movimiento.pk).exists())
-
-        self.client.force_login(administrador)
+        self.client.post(
+            reverse("finanzas:movimiento_update", args=[movimiento.pk]),
+            {
+                "categoria": categoria.pk,
+                "monto": "19.00",
+                "descripcion": "Actualizado por un miembro",
+                "fecha": timezone.localdate().isoformat(),
+            },
+        )
+        self.client.force_login(otro_miembro)
         self.client.post(
             reverse("accounts:seleccionar_espacio"),
             {"espacio_id": espacio.pk},
         )
-        respuesta_admin = self.client.post(url_eliminacion)
-        self.assertRedirects(respuesta_admin, reverse("finanzas:movimiento_list"))
+        respuesta_edicion = self.client.get(reverse("finanzas:movimiento_list"))
+        self.assertContains(respuesta_edicion, "familiar-caja")
+        self.assertContains(respuesta_edicion, "editado")
+        self.assertContains(respuesta_edicion, "Actualizado por un miembro")
+
+        self.client.force_login(familiar)
+        self.client.post(
+            reverse("accounts:seleccionar_espacio"),
+            {"espacio_id": espacio.pk},
+        )
+        respuesta_confirmacion = self.client.get(url_eliminacion)
+        self.assertContains(respuesta_confirmacion, "definitivamente")
+        self.assertContains(respuesta_confirmacion, "no se podrá recuperar")
+        self.assertContains(respuesta_confirmacion, "Cancelar")
+        self.assertTrue(Movimiento.objects.filter(pk=movimiento.pk).exists())
+
+        respuesta_familiar = self.client.post(url_eliminacion)
+        self.assertRedirects(respuesta_familiar, reverse("finanzas:movimiento_list"))
         self.assertFalse(Movimiento.objects.filter(pk=movimiento.pk).exists())
+
+        self.client.force_login(otro_miembro)
+        self.client.post(
+            reverse("accounts:seleccionar_espacio"),
+            {"espacio_id": espacio.pk},
+        )
+        respuesta_actividad = self.client.get(reverse("finanzas:movimiento_list"))
+        self.assertContains(respuesta_actividad, "familiar-caja")
+        self.assertContains(respuesta_actividad, "editado")
+        self.assertContains(respuesta_actividad, "eliminado")
+        self.assertContains(respuesta_actividad, "Gasto compartido")
 
     def test_receipt_download_requires_active_space_membership(self):
         usuario = self.crear_usuario("recibo-propietario")
