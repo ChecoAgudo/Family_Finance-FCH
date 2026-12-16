@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if user.es_admin %}Administración{% else %}Mi cuenta{% endif %} | Finanzas Hogar{% endblock %}
 {% block content %}
 <div class="page">
@@ -22,7 +23,7 @@
   <section class="family-section">
     <div class="section-heading"><div><h2>Finanzas compartidas</h2><p>Crea un grupo o administra tus espacios financieros.</p></div></div>
     <div class="family-links">
-      <a class="surface family-link-card" href="{% url 'accounts:espacios' %}"><span class="family-link-icon">♧</span><span><strong>Espacios financieros</strong><small>Crear grupos, unirse y cambiar de espacio</small></span><span class="family-link-arrow">→</span></a>
+      <a class="surface family-link-card" href="{% url 'accounts:espacios' %}"><span class="family-link-icon has-image-icon" aria-hidden="true"><img class="module-icon" src="{% static 'images/icons/espacios-financieros.svg' %}" width="28" height="28" alt=""></span><span><strong>Espacios financieros</strong><small>Crear grupos, unirse y cambiar de espacio</small></span><span class="family-link-arrow">→</span></a>
     </div>
   </section>
 
@@ -33,7 +34,7 @@
       </div>
       <div class="admin-tools-grid">
         <a class="surface admin-tool-card" href="{% url 'accounts:usuarios' %}">
-          <span class="admin-tool-icon">01</span><h3>Cuentas de usuario</h3><p>Administra perfiles y activa o desactiva cuentas sin borrar sus registros.</p><span class="admin-tool-link">Administrar cuentas →</span>
+          <span class="admin-tool-icon has-image-icon" aria-hidden="true"><img class="module-icon" src="{% static 'images/icons/administracion-micuenta.svg' %}" width="28" height="28" alt=""></span><h3>Cuentas de usuario</h3><p>Administra perfiles y activa o desactiva cuentas sin borrar sus registros.</p><span class="admin-tool-link">Administrar cuentas →</span>
         </a>
       </div>
     </section>
@@ -41,9 +42,9 @@
     <section class="family-section">
       <div class="section-heading"><div><h2>Accesos familiares</h2><p>Secciones disponibles para tu cuenta</p></div></div>
       <div class="family-links">
-        <a class="surface family-link-card" href="{% url 'finanzas:movimiento_list' %}"><span class="family-link-icon">▤</span><span><strong>Caja / Recibos</strong><small>Consulta los movimientos del espacio activo</small></span><span class="family-link-arrow">→</span></a>
-        <a class="surface family-link-card" href="{% url 'servicios:registro_list' %}"><span class="family-link-icon">ϟ</span><span><strong>Servicios básicos</strong><small>Revisa los registros del espacio activo</small></span><span class="family-link-arrow">→</span></a>
-        <a class="surface family-link-card" href="{% url 'inversiones:inversion_list' %}"><span class="family-link-icon">↗</span><span><strong>Inversiones</strong><small>Consulta lotes y ventas del espacio activo</small></span><span class="family-link-arrow">→</span></a>
+        <a class="surface family-link-card" href="{% url 'finanzas:movimiento_list' %}"><span class="family-link-icon has-image-icon" aria-hidden="true"><img class="module-icon" src="{% static 'images/icons/caja-recibos.svg' %}" width="28" height="28" alt=""></span><span><strong>Caja / Recibos</strong><small>Consulta los movimientos del espacio activo</small></span><span class="family-link-arrow">→</span></a>
+        <a class="surface family-link-card" href="{% url 'servicios:registro_list' %}"><span class="family-link-icon has-image-icon" aria-hidden="true"><img class="module-icon" src="{% static 'images/icons/servicios-basicos.svg' %}" width="28" height="28" alt=""></span><span><strong>Servicios básicos</strong><small>Revisa los registros del espacio activo</small></span><span class="family-link-arrow">→</span></a>
+        <a class="surface family-link-card" href="{% url 'inversiones:inversion_list' %}"><span class="family-link-icon has-image-icon" aria-hidden="true"><img class="module-icon" src="{% static 'images/icons/inversiones.svg' %}" width="28" height="28" alt=""></span><span><strong>Inversiones</strong><small>Consulta lotes y ventas del espacio activo</small></span><span class="family-link-arrow">→</span></a>
       </div>
       <p class="family-note">La administración de cuentas está reservada para el administrador del sistema.</p>
     </section>

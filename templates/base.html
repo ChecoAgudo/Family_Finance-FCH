@@ -20,20 +20,24 @@
     })();
   </script>
   <title>{% block title %}Finanzas Familiares{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/application.css' %}">
+  <link rel="stylesheet" href="{% static 'css/application.css' %}?v=sidebar-collapse-2">
   <script src="{% static 'js/theme.js' %}" defer></script>
+  <script src="{% static 'js/sidebar.js' %}?v=sidebar-collapse-2" defer></script>
 </head>
 <body>
   {% if user.is_authenticated %}
     <div class="app-shell">
-      <aside class="sidebar">
+      <aside class="sidebar" id="primary-sidebar">
+        <button type="button" class="sidebar-toggle" aria-controls="primary-sidebar" aria-expanded="true" aria-label="Contraer menú" title="Contraer menú">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12"></path></svg>
+        </button>
         <a class="brand" href="{% url 'dashboard' %}">
           <span class="brand-mark" aria-hidden="true">$</span>
           <span class="brand-name">Finanzas Hogar<small>&amp; E-Commerce</small></span>
         </a>
 
         <div class="profile-card">
-          <span class="profile-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+          <span class="profile-avatar" title="{{ user.get_full_name|default:user.username }}">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
           <span class="profile-copy">
             <strong>{{ user.get_full_name|default:user.username }}</strong>
             <small>Rol: {{ user.get_rol_display }}</small>
@@ -41,23 +45,23 @@
         </div>
 
         <nav class="primary-nav" aria-label="Navegación principal">
-          <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
-            <span aria-hidden="true">⌂</span> Dashboard
+          <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}" title="Dashboard">
+            <span class="nav-icon" aria-hidden="true"><img src="{% static 'images/icons/dashboard.svg' %}" width="25" height="25" alt=""></span><span class="nav-label">Dashboard</span>
           </a>
-          <a href="{% url 'accounts:espacios' %}" class="nav-link {% if request.resolver_match.url_name == 'espacios' %}is-active{% endif %}">
-            <span aria-hidden="true">♧</span> Espacios financieros
+          <a href="{% url 'accounts:espacios' %}" class="nav-link {% if request.resolver_match.url_name == 'espacios' %}is-active{% endif %}" title="Espacios financieros">
+            <span class="nav-icon" aria-hidden="true"><img src="{% static 'images/icons/espacios-financieros.svg' %}" width="25" height="25" alt=""></span><span class="nav-label">Espacios financieros</span>
           </a>
-          <a href="{% url 'finanzas:movimiento_list' %}" class="nav-link {% if request.resolver_match.app_name == 'finanzas' %}is-active{% endif %}">
-            <span aria-hidden="true">▤</span> Caja / Recibos
+          <a href="{% url 'finanzas:movimiento_list' %}" class="nav-link {% if request.resolver_match.app_name == 'finanzas' %}is-active{% endif %}" title="Caja / Recibos">
+            <span class="nav-icon" aria-hidden="true"><img src="{% static 'images/icons/caja-recibos.svg' %}" width="25" height="25" alt=""></span><span class="nav-label">Caja / Recibos</span>
           </a>
-          <a href="{% url 'servicios:registro_list' %}" class="nav-link {% if request.resolver_match.app_name == 'servicios' %}is-active{% endif %}">
-            <span aria-hidden="true">ϟ</span> Servicios
+          <a href="{% url 'servicios:registro_list' %}" class="nav-link {% if request.resolver_match.app_name == 'servicios' %}is-active{% endif %}" title="Servicios">
+            <span class="nav-icon" aria-hidden="true"><img src="{% static 'images/icons/servicios-basicos.svg' %}" width="25" height="25" alt=""></span><span class="nav-label">Servicios</span>
           </a>
-          <a href="{% url 'inversiones:inversion_list' %}" class="nav-link {% if request.resolver_match.app_name == 'inversiones' %}is-active{% endif %}">
-            <span aria-hidden="true">↗</span> Inversiones
+          <a href="{% url 'inversiones:inversion_list' %}" class="nav-link {% if request.resolver_match.app_name == 'inversiones' %}is-active{% endif %}" title="Inversiones">
+            <span class="nav-icon" aria-hidden="true"><img src="{% static 'images/icons/inversiones.svg' %}" width="25" height="25" alt=""></span><span class="nav-label">Inversiones</span>
           </a>
-          <a href="{% url 'family_admin' %}" class="nav-link {% if request.resolver_match.url_name == 'family_admin' %}is-active{% endif %}">
-            <span aria-hidden="true">♙</span> {% if user.es_admin %}Administración{% else %}Mi cuenta{% endif %}
+          <a href="{% url 'family_admin' %}" class="nav-link {% if request.resolver_match.url_name == 'family_admin' %}is-active{% endif %}" title="{% if user.es_admin %}Administración{% else %}Mi cuenta{% endif %}">
+            <span class="nav-icon" aria-hidden="true"><img src="{% static 'images/icons/administracion-micuenta.svg' %}" width="25" height="25" alt=""></span><span class="nav-label">{% if user.es_admin %}Administración{% else %}Mi cuenta{% endif %}</span>
           </a>
         </nav>
 
@@ -89,7 +93,7 @@
           </div>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button type="submit" class="logout-link"><span aria-hidden="true">⇥</span> Cerrar sesión</button>
+            <button type="submit" class="logout-link" title="Cerrar sesión"><span aria-hidden="true">⇥</span><span class="nav-label">Cerrar sesión</span></button>
           </form>
         </div>
       </aside>
