@@ -20,9 +20,9 @@
     })();
   </script>
   <title>{% block title %}Finanzas Familiares{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/application.css' %}?v=sidebar-collapse-2">
+  <link rel="stylesheet" href="{% static 'css/application.css' %}?v=sidebar-icons-5">
   <script src="{% static 'js/theme.js' %}" defer></script>
-  <script src="{% static 'js/sidebar.js' %}?v=sidebar-collapse-2" defer></script>
+  <script src="{% static 'js/sidebar.js' %}?v=sidebar-icons-5" defer></script>
 </head>
 <body>
   {% if user.is_authenticated %}
@@ -93,7 +93,7 @@
           </div>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button type="submit" class="logout-link" title="Cerrar sesión"><span aria-hidden="true">⇥</span><span class="nav-label">Cerrar sesión</span></button>
+            <button type="submit" class="logout-link" title="Cerrar sesión"><img class="logout-icon" src="{% static 'images/icons/cerrar-sesion.svg' %}" width="25" height="25" alt="" aria-hidden="true"><span class="nav-label">Cerrar sesión</span></button>
           </form>
         </div>
       </aside>
