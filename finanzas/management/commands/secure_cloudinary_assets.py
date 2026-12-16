@@ -7,7 +7,7 @@ from accounts.models import Usuario
 from inversiones.models import GastoOperativo, Venta
 from servicios.models import RegistroServicio
 
-from finanzas.models import Movimiento
+from finanzas.models import DOCUMENT_RECEIPT_EXTENSIONS, Movimiento
 
 
 MEDIA_FIELDS = (
@@ -33,31 +33,40 @@ class Command(BaseCommand):
         if not settings.USE_CLOUDINARY:
             raise CommandError("Activa USE_CLOUDINARY=True antes de migrar los archivos.")
 
-        public_ids = set()
+        public_assets = set()
         for model, field_name in MEDIA_FIELDS:
-            public_ids.update(
+            for name in (
                 model.objects.exclude(**{f"{field_name}__isnull": True})
                 .exclude(**{field_name: ""})
                 .values_list(field_name, flat=True)
-            )
+            ):
+                extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+                resource_type = "image"
+                if (
+                    model is Movimiento
+                    and field_name == "recibo"
+                    and f".{extension}" in DOCUMENT_RECEIPT_EXTENSIONS
+                ):
+                    resource_type = "raw"
+                public_assets.add((name, resource_type))
 
         if not options["apply"]:
             self.stdout.write(
-                f"Simulación: se encontraron {len(public_ids)} archivos. "
+                f"Simulación: se encontraron {len(public_assets)} archivos. "
                 "Agrega --apply para migrarlos."
             )
             return
 
         migrados = 0
         existentes = 0
-        for public_id in sorted(public_ids):
+        for public_id, resource_type in sorted(public_assets):
             recurso = None
             tipo_actual = None
             for tipo in ("upload", "private", "authenticated"):
                 try:
                     recurso = api.resource(
                         public_id,
-                        resource_type="image",
+                        resource_type=resource_type,
                         type=tipo,
                     )
                 except NotFound:
@@ -78,7 +87,7 @@ class Command(BaseCommand):
                 public_id,
                 type=tipo_actual,
                 to_type="authenticated",
-                resource_type="image",
+                resource_type=resource_type,
                 invalidate=True,
             )
             migrados += 1

@@ -15,16 +15,16 @@
   <section class="surface">
     {% if inversion.descripcion %}<p style="margin: 0 0 17px; color: var(--muted); font-size: 13px;">{{ inversion.descripcion }}</p>{% endif %}
     <div class="detail-grid">
-      <div class="detail-stat"><small>Capital invertido</small><strong>Bs. {{ inversion.capital_invertido }}</strong></div>
-      <div class="detail-stat"><small>Gastos operativos</small><strong class="metric-negative">Bs. {{ inversion.gastos_operativos_total }}</strong></div>
-      <div class="detail-stat"><small>Ingresos por ventas</small><strong>Bs. {{ inversion.ingresos_ventas_total }}</strong></div>
-      <div class="detail-stat"><small>ROI</small><strong class="{% if inversion.roi_pct >= 0 %}metric-positive{% else %}metric-negative{% endif %}">{{ inversion.roi_pct }}%</strong></div>
-      <div class="detail-stat"><small>Ganancia neta</small><strong class="{% if inversion.ganancia_neta >= 0 %}metric-positive{% else %}metric-negative{% endif %}">Bs. {{ inversion.ganancia_neta }}</strong></div>
-      <div class="detail-stat"><small>Margen</small><strong>{{ inversion.margen_ganancia_pct }}%</strong></div>
+      <div class="detail-stat"><small>Capital invertido</small><strong>Bs. {{ inversion.capital_invertido|floatformat:2 }}</strong></div>
+      <div class="detail-stat"><small>Gastos operativos</small><strong class="metric-negative">Bs. {{ inversion.gastos_operativos_total|floatformat:2 }}</strong></div>
+      <div class="detail-stat"><small>Ingresos por ventas</small><strong>Bs. {{ inversion.ingresos_ventas_total|floatformat:2 }}</strong></div>
+      <div class="detail-stat"><small>ROI</small><strong class="{% if inversion.roi_pct >= 0 %}metric-positive{% else %}metric-negative{% endif %}">{{ inversion.roi_pct|floatformat:2 }}%</strong></div>
+      <div class="detail-stat"><small>Ganancia neta</small><strong class="{% if inversion.ganancia_neta >= 0 %}metric-positive{% else %}metric-negative{% endif %}">Bs. {{ inversion.ganancia_neta|floatformat:2 }}</strong></div>
+      <div class="detail-stat"><small>Margen</small><strong>{{ inversion.margen_ganancia_pct|floatformat:2 }}%</strong></div>
     </div>
     <div class="detail-grid detail-secondary">
-      <div class="detail-stat"><small>Capital de reinversión</small><strong style="color: var(--blue-dark);">Bs. {{ inversion.capital_reinversion }}</strong></div>
-      <div class="detail-stat"><small>Ganancia libre (al presupuesto familiar)</small><strong class="metric-positive">Bs. {{ inversion.ganancia_libre }}</strong></div>
+      <div class="detail-stat"><small>Capital de reinversión</small><strong style="color: var(--blue-dark);">Bs. {{ inversion.capital_reinversion|floatformat:2 }}</strong></div>
+      <div class="detail-stat"><small>Ganancia libre (al presupuesto familiar)</small><strong class="metric-positive">Bs. {{ inversion.ganancia_libre|floatformat:2 }}</strong></div>
     </div>
   </section>
 
@@ -34,7 +34,7 @@
       {% for g in inversion.gastos.all %}
         <div class="detail-record">
           <span>{{ g.concepto }} <span style="color: var(--muted);">({{ g.fecha|date:"d M Y" }})</span></span>
-          <strong>Bs. {{ g.monto }}</strong>
+          <strong>Bs. {{ g.monto|floatformat:2 }}</strong>
         </div>
       {% empty %}
         <p class="empty-state">Sin gastos registrados.</p>
@@ -54,7 +54,7 @@
       {% for v in inversion.ventas.all %}
         <div class="detail-record">
           <span>{{ v.cliente|default:"s/n" }} <span style="color: var(--muted);">({{ v.fecha|date:"d M Y" }})</span></span>
-          <strong>Bs. {{ v.monto }} ×{{ v.cantidad }}</strong>
+          <strong>Bs. {{ v.monto|floatformat:2 }} ×{{ v.cantidad }}</strong>
         </div>
       {% empty %}
         <p class="empty-state">Sin ventas registradas.</p>

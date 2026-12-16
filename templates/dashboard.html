@@ -14,22 +14,22 @@
   <section class="metric-grid" aria-label="Resumen de finanzas">
     <article class="metric-card primary">
       <div class="metric-label">Saldo disponible</div>
-      <div class="metric-value">Bs. {{ saldo_familiar }}</div>
+      <div class="metric-value">Bs. {{ saldo_familiar|floatformat:2 }}</div>
       <div class="metric-note">Saldo actual</div>
     </article>
     <article class="metric-card">
       <div class="metric-label">Ingresos de la semana</div>
-      <div class="metric-value metric-positive">+Bs. {{ ingresos_semana }}</div>
+      <div class="metric-value metric-positive">+Bs. {{ ingresos_semana|floatformat:2 }}</div>
       <div class="metric-note">Ingresos registrados</div>
     </article>
     <article class="metric-card">
       <div class="metric-label">Gastos de la semana</div>
-      <div class="metric-value metric-negative">−Bs. {{ egresos_semana }}</div>
+      <div class="metric-value metric-negative">−Bs. {{ egresos_semana|floatformat:2 }}</div>
       <div class="metric-note">Egresos registrados</div>
     </article>
     <article class="metric-card">
       <div class="metric-label">Ganancia ventas online</div>
-      <div class="metric-value metric-positive">+Bs. {{ ganancia_ventas_online }}</div>
+      <div class="metric-value metric-positive">+Bs. {{ ganancia_ventas_online|floatformat:2 }}</div>
       <div class="metric-note">Ganancia neta</div>
     </article>
   </section>
@@ -62,6 +62,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
+  const formatoMonto = (valor) => Number(valor).toFixed(2);
   const dataIE = {{ chart_ingresos_egresos|safe }};
   new Chart(document.getElementById('chartIngresosEgresos'), {
     type: 'bar',
@@ -72,7 +73,14 @@
         { label: 'Egresos', data: dataIE.egresos, backgroundColor: '#E34F56', borderRadius: 5 },
       ],
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: (context) => `${context.dataset.label}: Bs. ${formatoMonto(context.parsed.y)}` } },
+      },
+    },
   });
 
   const dataCat = {{ chart_gastos_categoria|safe }};
@@ -82,7 +90,15 @@
       labels: dataCat.labels,
       datasets: [{ data: dataCat.datos, backgroundColor: dataCat.colores, borderWidth: 0 }],
     },
-    options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom' } } },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: (context) => `${context.label}: Bs. ${formatoMonto(context.parsed)}` } },
+      },
+    },
   });
 
   const dataServ = {{ chart_servicios|safe }};
@@ -100,7 +116,14 @@
         tension: 0.3,
       })),
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: (context) => `${context.dataset.label}: Bs. ${formatoMonto(context.parsed.y)}` } },
+      },
+    },
   });
 </script>
 {% endblock %}

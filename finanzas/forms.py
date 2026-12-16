@@ -1,6 +1,11 @@
-from django import forms
+import zipfile
+from pathlib import PurePosixPath
 
-from .models import Movimiento
+from django import forms
+from django.core.exceptions import ValidationError
+from PIL import Image, UnidentifiedImageError
+
+from .models import DOCUMENT_RECEIPT_EXTENSIONS, IMAGE_RECEIPT_EXTENSIONS, Movimiento
 
 
 class MovimientoForm(forms.ModelForm):
@@ -12,7 +17,7 @@ class MovimientoForm(forms.ModelForm):
             "monto": "Monto (Bs.)",
             "descripcion": "Descripción",
             "fecha": "Fecha",
-            "recibo": "Foto del recibo",
+            "recibo": "Adjuntar comprobante",
         }
         error_messages = {
             "categoria": {"required": "Debes seleccionar una categoría."},
@@ -22,6 +27,43 @@ class MovimientoForm(forms.ModelForm):
         widgets = {
             "fecha": forms.DateInput(attrs={"type": "date"}),
             "descripcion": forms.TextInput(attrs={"placeholder": "Ej. Compra semanal en el mercado"}),
-            # accept + capture abren directamente la cámara del celular.
-            "recibo": forms.FileInput(attrs={"accept": "image/*", "capture": "environment"}),
+            "recibo": forms.FileInput(
+                attrs={"accept": "image/*,.pdf,.txt,.docx"}
+            ),
         }
+
+    def clean_recibo(self):
+        archivo = self.cleaned_data.get("recibo")
+        if not archivo or getattr(archivo, "_committed", False):
+            return archivo
+
+        extension = PurePosixPath(archivo.name).suffix.lower()
+        if extension not in IMAGE_RECEIPT_EXTENSIONS | DOCUMENT_RECEIPT_EXTENSIONS:
+            raise ValidationError("Adjunta una imagen, PDF, TXT o DOCX válido.")
+
+        try:
+            if extension in IMAGE_RECEIPT_EXTENSIONS:
+                Image.open(archivo).verify()
+            elif extension == ".pdf":
+                if archivo.read(5) != b"%PDF-":
+                    raise ValidationError("El archivo no parece ser un PDF válido.")
+            elif extension == ".txt":
+                muestra = archivo.read(4096)
+                if b"\x00" in muestra:
+                    raise ValidationError("El archivo TXT no contiene texto válido.")
+            elif extension == ".docx":
+                with zipfile.ZipFile(archivo) as docx:
+                    contenido = set(docx.namelist())
+                if "[Content_Types].xml" not in contenido or "word/document.xml" not in contenido:
+                    raise ValidationError("El archivo no parece ser un DOCX válido.")
+        except (
+            UnidentifiedImageError,
+            Image.DecompressionBombError,
+            OSError,
+            zipfile.BadZipFile,
+        ) as error:
+            raise ValidationError("El comprobante no coincide con el tipo de archivo indicado.") from error
+        finally:
+            archivo.seek(0)
+
+        return archivo

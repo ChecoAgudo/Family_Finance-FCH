@@ -1,4 +1,5 @@
 from decimal import Decimal
+from pathlib import PurePosixPath
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
@@ -8,6 +9,11 @@ from django.utils import timezone
 
 from accounts.models import EspacioFinanciero
 from family_finance.image_utils import comprimir_si_es_nuevo
+
+IMAGE_RECEIPT_EXTENSIONS = {
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff",
+}
+DOCUMENT_RECEIPT_EXTENSIONS = {".pdf", ".txt", ".docx"}
 
 
 class Categoria(models.Model):
@@ -57,9 +63,9 @@ class Movimiento(models.Model):
     fecha = models.DateField(default=timezone.localdate)
     semana_iso = models.PositiveSmallIntegerField(editable=False)
     anio = models.PositiveSmallIntegerField(editable=False)
-    recibo = models.ImageField(
+    recibo = models.FileField(
         upload_to="recibos/%Y/%m/", null=True, blank=True,
-        help_text="Foto del recibo/comprobante, comprimida automáticamente al guardar.",
+        help_text="Imagen, PDF, TXT o DOCX del comprobante.",
     )
     creado_en = models.DateTimeField(auto_now_add=True)
 
@@ -74,8 +80,16 @@ class Movimiento(models.Model):
         self.anio = anio_iso
         self.semana_iso = semana_iso
         self.tipo = self.categoria.tipo
-        comprimir_si_es_nuevo(self, "recibo")
+        if self.recibo and PurePosixPath(self.recibo.name).suffix.lower() in IMAGE_RECEIPT_EXTENSIONS:
+            comprimir_si_es_nuevo(self, "recibo")
         super().save(*args, **kwargs)
+
+    @property
+    def recibo_es_imagen(self) -> bool:
+        if not self.recibo:
+            return False
+        extension = PurePosixPath(self.recibo.name).suffix.lower()
+        return not extension or extension not in DOCUMENT_RECEIPT_EXTENSIONS
 
     def __str__(self) -> str:
         signo = "+" if self.tipo == Categoria.Tipo.INGRESO else "-"

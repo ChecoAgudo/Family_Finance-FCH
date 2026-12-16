@@ -1,4 +1,5 @@
 import os
+from pathlib import PurePosixPath
 
 import cloudinary.api
 import cloudinary.uploader
@@ -6,8 +7,15 @@ from cloudinary_storage.storage import MediaCloudinaryStorage
 
 from .storage import private_media_url
 
+RAW_MEDIA_EXTENSIONS = {".pdf", ".txt", ".docx"}
+
 
 class AuthenticatedMediaCloudinaryStorage(MediaCloudinaryStorage):
+    def _get_resource_type(self, name):
+        path = PurePosixPath(name)
+        is_receipt = path.parts and path.parts[0] == "recibos"
+        return "raw" if is_receipt and path.suffix.lower() in RAW_MEDIA_EXTENSIONS else "image"
+
     def _upload(self, name, content):
         options = {
             "use_filename": True,

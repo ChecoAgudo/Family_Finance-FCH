@@ -4,6 +4,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 
 from accounts.models import EspacioFinanciero, Usuario
 from finanzas.models import Categoria, Movimiento
@@ -79,3 +80,27 @@ class DashboardServiciosTests(TestCase):
         luz_serie = next(item for item in series if item["etiqueta"] == "Luz")
 
         self.assertEqual(luz_serie["datos"][4], 100.0)
+
+    def test_dashboard_formats_currency_with_two_decimal_places(self):
+        ingreso = Categoria.objects.create(nombre="Ingreso prueba", tipo=Categoria.Tipo.INGRESO)
+        egreso = Categoria.objects.create(nombre="Egreso prueba", tipo=Categoria.Tipo.EGRESO)
+        Movimiento.objects.create(
+            categoria=ingreso,
+            usuario=self.usuario,
+            espacio=self.espacio,
+            monto=Decimal("18.40"),
+        )
+        Movimiento.objects.create(
+            categoria=egreso,
+            usuario=self.usuario,
+            espacio=self.espacio,
+            monto=Decimal("3.10"),
+        )
+        self.client.force_login(self.usuario)
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertEqual(response.status_code, 200, response.content.decode())
+        rendered = response.content.decode()
+        self.assertRegex(rendered, r"Bs\.\s*15[,.]30")
+        self.assertNotRegex(rendered, r"Bs\.\s*15[,.]300000")

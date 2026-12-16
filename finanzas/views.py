@@ -1,3 +1,6 @@
+import mimetypes
+from pathlib import PurePosixPath
+
 from django import forms
 from django.conf import settings
 from django.contrib import messages
@@ -13,7 +16,7 @@ from accounts.space_utils import espacio_actual
 from family_finance.storage import private_media_url
 
 from .forms import MovimientoForm
-from .models import ActividadMovimiento, Movimiento
+from .models import DOCUMENT_RECEIPT_EXTENSIONS, ActividadMovimiento, Movimiento
 
 
 class MovimientoListView(LoginRequiredMixin, ListView):
@@ -109,9 +112,28 @@ class MovimientoReceiptView(LoginRequiredMixin, View):
         )
         if not movimiento.recibo:
             raise Http404
+        extension = PurePosixPath(movimiento.recibo.name).suffix.lower()
+        es_imagen = not extension or extension not in DOCUMENT_RECEIPT_EXTENSIONS
+        resource_type = "image" if es_imagen else "raw"
         if settings.USE_CLOUDINARY:
-            return HttpResponseRedirect(private_media_url(movimiento.recibo.name))
-        return FileResponse(movimiento.recibo.open("rb"), content_type="image/jpeg")
+            return HttpResponseRedirect(
+                private_media_url(
+                    movimiento.recibo.name,
+                    extension.lstrip(".") or "jpg",
+                    resource_type=resource_type,
+                )
+            )
+        content_type = mimetypes.guess_type(movimiento.recibo.name)[0] or (
+            "image/jpeg" if es_imagen else "application/octet-stream"
+        )
+        response = FileResponse(
+            movimiento.recibo.open("rb"),
+            content_type=content_type,
+            as_attachment=extension == ".docx",
+            filename=PurePosixPath(movimiento.recibo.name).name,
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class MovimientoDeleteView(LoginRequiredMixin, DeleteView):

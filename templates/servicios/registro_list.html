@@ -16,12 +16,12 @@
       <article class="surface service-card">
         <p class="service-label">{{ r.etiqueta }}</p>
         {% if r.ultimo %}
-          <p class="service-value">Bs. {{ r.ultimo.monto }}</p>
+          <p class="service-value">Bs. {{ r.ultimo.monto|floatformat:2 }}</p>
           <p class="service-average">Promedio 3 meses: Bs. {{ r.promedio_3m|floatformat:2 }}</p>
           {% if r.ultimo.alerta_subida %}
-            <p class="service-alert">↑ Subió {{ r.ultimo.variacion_vs_promedio_3m }}%</p>
+            <p class="service-alert">↑ Subió {{ r.ultimo.variacion_vs_promedio_3m|floatformat:2 }}%</p>
           {% endif %}
-          <p class="service-percapita">Bs. {{ r.ultimo.gasto_per_capita }} / persona</p>
+          <p class="service-percapita">Bs. {{ r.ultimo.gasto_per_capita|floatformat:2 }} / persona</p>
         {% else %}
           <p class="service-value" style="color: var(--muted); font-size: 15px;">Sin registros aún</p>
         {% endif %}
@@ -45,7 +45,7 @@
             <strong>{{ reg.get_tipo_display }}</strong>
             <small>{{ reg.mes }}/{{ reg.anio }}</small>
           </div>
-          <span class="history-value">Bs. {{ reg.monto }}</span>
+          <span class="history-value">Bs. {{ reg.monto|floatformat:2 }}</span>
         </article>
       {% empty %}
         <p class="empty-state">Todavía no hay registros de servicios.</p>

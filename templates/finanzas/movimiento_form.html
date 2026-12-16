@@ -21,7 +21,7 @@
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field|add_class:"form-control" }}
           {% if object and field.name == "recibo" and object.recibo %}
-            <p><a class="text-link" href="{% url 'finanzas:movimiento_receipt' object.pk %}" target="_blank" rel="noopener">Ver recibo actual</a></p>
+            <p><a class="text-link" href="{% url 'finanzas:movimiento_receipt' object.pk %}" target="_blank" rel="noopener">Ver comprobante actual</a></p>
           {% endif %}
           {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
         </div>

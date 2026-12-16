@@ -14,7 +14,7 @@
   <section class="balance-banner">
     <div>
       <div class="metric-label">Saldo disponible familiar</div>
-      <div class="metric-value {% if saldo_familiar < 0 %}metric-negative{% endif %}">Bs. {{ saldo_familiar }}</div>
+      <div class="metric-value {% if saldo_familiar < 0 %}metric-negative{% endif %}">Bs. {{ saldo_familiar|floatformat:2 }}</div>
     </div>
     <span aria-hidden="true" style="font-size: 30px; opacity: .8;">↗</span>
   </section>
@@ -47,7 +47,7 @@
 
   <section class="surface movement-list" aria-label="Movimientos registrados">
     <div class="movement-header">
-      <span>Fecha</span><span>Categoría</span><span>Descripción</span><span>Miembro</span><span style="text-align:right;">Monto</span><span>Recibo / Acciones</span>
+      <span>Fecha</span><span>Categoría</span><span>Descripción</span><span>Miembro</span><span style="text-align:right;">Monto</span><span>Comprobante / Acciones</span>
     </div>
     {% for m in movimientos %}
       <article class="movement-row">
@@ -56,17 +56,21 @@
         <span class="movement-description">{% if m.descripcion %}{{ m.descripcion }}{% else %}—{% endif %}</span>
         <span class="movement-member">{{ m.usuario }}</span>
         <span class="movement-amount {% if m.tipo == 'INGRESO' %}metric-positive{% else %}metric-negative{% endif %}">
-          {% if m.tipo == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto }}
+          {% if m.tipo == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto|floatformat:2 }}
         </span>
         <div class="movement-actions">
           <a href="{% url 'finanzas:movimiento_update' m.id %}" class="text-link">Editar</a>
           {% if m.recibo %}
-            <button type="button" class="text-link" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')">Ver recibo</button>
+            {% if m.recibo_es_imagen %}
+              <button type="button" class="text-link" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')">Ver comprobante</button>
+            {% else %}
+              <a class="text-link" href="{% url 'finanzas:movimiento_receipt' m.id %}" target="_blank" rel="noopener">Ver comprobante</a>
+            {% endif %}
           {% endif %}
           <a href="{% url 'finanzas:movimiento_delete' m.id %}" class="text-link" style="color: var(--red);">Eliminar</a>
         </div>
       </article>
-      {% if m.recibo %}
+      {% if m.recibo and m.recibo_es_imagen %}
         <div id="modal-{{ m.id }}" class="receipt-modal hidden" onclick="this.classList.add('hidden')" role="dialog" aria-label="Recibo de {{ m.categoria.nombre }}">
           <img src="{% url 'finanzas:movimiento_receipt' m.id %}" alt="Recibo de {{ m.categoria.nombre }}">
         </div>

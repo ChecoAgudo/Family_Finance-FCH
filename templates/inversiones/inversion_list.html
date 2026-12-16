@@ -16,11 +16,11 @@
       <a href="{% url 'inversiones:inversion_detail' inv.pk %}" class="surface investment-card">
         <div class="investment-card-top">
           <h2>{{ inv.nombre }}</h2>
-          <span class="tag {% if inv.ganancia_neta < 0 %}negative{% endif %}">ROI {{ inv.roi_pct }}%</span>
+          <span class="tag {% if inv.ganancia_neta < 0 %}negative{% endif %}">ROI {{ inv.roi_pct|floatformat:2 }}%</span>
         </div>
-        <p>Capital invertido: Bs. {{ inv.capital_invertido }}</p>
+        <p>Capital invertido: Bs. {{ inv.capital_invertido|floatformat:2 }}</p>
         <p>Inicio: {{ inv.fecha_compra|date:"d M Y" }}</p>
-        <p class="investment-profit {% if inv.ganancia_neta < 0 %}metric-negative{% endif %}">Ganancia neta: Bs. {{ inv.ganancia_neta }}</p>
+        <p class="investment-profit {% if inv.ganancia_neta < 0 %}metric-negative{% endif %}">Ganancia neta: Bs. {{ inv.ganancia_neta|floatformat:2 }}</p>
       </a>
     {% empty %}
       <div class="surface empty-state" style="grid-column: 1 / -1;">Todavía no hay inversiones registradas.</div>
