@@ -83,26 +83,37 @@ class DashboardServiciosTests(TestCase):
 
         self.assertEqual(luz_serie["datos"][4], 100.0)
 
-    def test_service_chart_uses_the_matching_expense_category_color(self):
-        internet_categoria = Categoria.objects.create(
-            nombre="Internet",
-            tipo=Categoria.Tipo.EGRESO,
-            color="#8B5CF6",
-        )
-        Movimiento.objects.create(
-            categoria=internet_categoria,
-            usuario=self.usuario,
-            espacio=self.espacio,
-            monto=Decimal("45.00"),
-        )
+    def test_dashboard_charts_use_the_expense_palette(self):
+        colores_esperados = {
+            "Agua": "#38BDF8",
+            "Gas": "#F97316",
+            "Internet": "#818CF8",
+            "Luz": "#FACC15",
+            "Mercado / Alimentación": "#F59E0B",
+            "Otros Gastos": "#94A3B8",
+            "Salud": "#F472B6",
+            "Transporte": "#A78BFA",
+        }
+        for nombre in colores_esperados:
+            categoria = Categoria.objects.create(nombre=nombre, tipo=Categoria.Tipo.EGRESO)
+            Movimiento.objects.create(
+                categoria=categoria,
+                usuario=self.usuario,
+                espacio=self.espacio,
+                monto=Decimal("45.00"),
+            )
 
         contexto = self.obtener_contexto()
         series_servicios = json.loads(contexto["chart_servicios"])["series"]
         gastos_por_categoria = json.loads(contexto["chart_gastos_categoria"])
         colores_gastos = dict(zip(gastos_por_categoria["labels"], gastos_por_categoria["colores"]))
-        internet = next(item for item in series_servicios if item["etiqueta"] == "Internet")
+        colores_servicios = {item["etiqueta"]: item["color"] for item in series_servicios}
 
-        self.assertEqual(internet["color"], colores_gastos["Internet"])
+        self.assertEqual(colores_gastos, colores_esperados)
+        self.assertEqual(
+            {nombre: colores_servicios[nombre] for nombre in ("Agua", "Gas", "Internet", "Luz")},
+            {nombre: colores_esperados[nombre] for nombre in ("Agua", "Gas", "Internet", "Luz")},
+        )
 
     def test_dashboard_formats_currency_with_two_decimal_places(self):
         ingreso = Categoria.objects.create(nombre="Ingreso prueba", tipo=Categoria.Tipo.INGRESO)

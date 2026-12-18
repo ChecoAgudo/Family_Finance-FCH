@@ -102,16 +102,15 @@
   });
 
   const dataServ = {{ chart_servicios|safe }};
-  const coloresServicios = ['#E99A16', '#18A8D7', '#6559D9', '#3985F4'];
   new Chart(document.getElementById('chartServicios'), {
     type: 'line',
     data: {
       labels: dataServ.labels,
-      datasets: dataServ.series.map((s, i) => ({
+      datasets: dataServ.series.map((s) => ({
         label: s.etiqueta,
         data: s.datos,
-        borderColor: s.color || coloresServicios[i % coloresServicios.length],
-        backgroundColor: s.color || coloresServicios[i % coloresServicios.length],
+        borderColor: s.color,
+        backgroundColor: s.color,
         spanGaps: true,
         tension: 0.3,
       })),

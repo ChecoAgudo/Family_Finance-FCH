@@ -16,6 +16,18 @@ from inversiones.models import Inversion
 from servicios.models import RegistroServicio, TipoServicio
 
 
+COLORES_EGRESOS_DASHBOARD = {
+    "Agua": "#38BDF8",
+    "Gas": "#F97316",
+    "Internet": "#818CF8",
+    "Luz": "#FACC15",
+    "Mercado / Alimentación": "#F59E0B",
+    "Otros Gastos": "#94A3B8",
+    "Salud": "#F472B6",
+    "Transporte": "#A78BFA",
+}
+
+
 def _ultimos_n_meses(n=6):
     """Devuelve [(año, mes), ...] de los últimos n meses, terminando en el actual."""
     hoy = timezone.localdate()
@@ -87,12 +99,6 @@ def dashboard(request):
 
     # Línea de servicios básicos: usa los movimientos cuando no hay un registro mensual dedicado.
     tipos_linea = [t for t in TipoServicio.choices if t[0] != TipoServicio.MERCADO]
-    colores_categorias_servicio = dict(
-        Categoria.objects.filter(
-            tipo=Categoria.Tipo.EGRESO,
-            nombre__in=[etiqueta for _, etiqueta in tipos_linea],
-        ).values_list("nombre", "color")
-    )
     periodos = set(meses)
     registros_servicio = {
         (registro["tipo"], registro["anio"], registro["mes"]): float(registro["monto"])
@@ -139,7 +145,7 @@ def dashboard(request):
             {
                 "etiqueta": etiqueta,
                 "datos": datos,
-                "color": colores_categorias_servicio.get(etiqueta),
+                "color": COLORES_EGRESOS_DASHBOARD.get(etiqueta),
             }
         )
 
@@ -155,7 +161,10 @@ def dashboard(request):
             {
                 "labels": [g["categoria__nombre"] for g in gastos_por_categoria],
                 "datos": [float(g["total"]) for g in gastos_por_categoria],
-                "colores": [g["categoria__color"] for g in gastos_por_categoria],
+                "colores": [
+                    COLORES_EGRESOS_DASHBOARD.get(g["categoria__nombre"], g["categoria__color"])
+                    for g in gastos_por_categoria
+                ],
             }
         ),
         "chart_servicios": json.dumps({"labels": etiquetas_meses, "series": series_servicios}),
