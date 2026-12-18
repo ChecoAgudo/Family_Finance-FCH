@@ -9,11 +9,18 @@
       <h1>{% if user.es_admin %}Administración de cuentas{% else %}Mi cuenta{% endif %}</h1>
       <p>Las finanzas personales y grupales se mantienen en espacios separados.</p>
     </div>
-    <span class="tag">{{ user.get_rol_display }}</span>
+    <div class="page-header-actions">
+      <a href="{% url 'accounts:perfil' %}" class="button">Editar perfil</a>
+      <span class="tag">{{ user.get_rol_display }}</span>
+    </div>
   </header>
 
   <section class="surface family-profile">
-    <span class="profile-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+    {% if foto_perfil_url %}
+      <img class="profile-avatar profile-avatar-image" src="{{ foto_perfil_url }}" alt="" aria-hidden="true" referrerpolicy="no-referrer">
+    {% else %}
+      <span class="profile-avatar" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+    {% endif %}
     <div>
       <h2>{{ user.get_full_name|default:user.username }}</h2>
       <p>{{ user.email }}</p>

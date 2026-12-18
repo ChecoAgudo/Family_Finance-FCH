@@ -6,6 +6,7 @@ app_name = "accounts"
 
 urlpatterns = [
     path("registro/", views.RegistroUsuarioView.as_view(), name="registro"),
+    path("perfil/", views.editar_perfil, name="perfil"),
     path("espacios/", views.espacios_financieros, name="espacios"),
     path("espacios/crear/", views.crear_espacio_grupal, name="crear_espacio"),
     path("espacios/unirse/", views.unirse_a_espacio, name="unirse_espacio"),

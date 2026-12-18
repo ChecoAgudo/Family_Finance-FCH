@@ -5,10 +5,12 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
+from allauth.socialaccount.models import SocialAccount
 from django.core import mail
 from django.core.files.base import ContentFile
 from django.core.management import call_command
 from django.contrib.messages import get_messages
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -84,6 +86,103 @@ class AccountsAndSpacesTests(TestCase):
         inicio_oauth = self.client.post("/oauth/google/login/")
         self.assertEqual(inicio_oauth.status_code, 302)
         self.assertTrue(inicio_oauth["Location"].startswith("https://accounts.google.com/"))
+
+    def test_user_can_update_basic_profile_fields_without_changing_account_access(self):
+        usuario = self.crear_usuario(
+            "perfil-editable",
+            email="perfil@example.com",
+            rol=Usuario.Rol.FAMILIAR,
+        )
+        self.client.force_login(usuario)
+
+        response = self.client.post(
+            reverse("accounts:perfil"),
+            {
+                "first_name": "Ana",
+                "last_name": "Pérez",
+                "telefono": "555-0101",
+                "fecha_nacimiento": "1990-05-06",
+            },
+        )
+
+        self.assertRedirects(response, reverse("accounts:perfil"))
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.first_name, "Ana")
+        self.assertEqual(usuario.last_name, "Pérez")
+        self.assertEqual(usuario.telefono, "555-0101")
+        self.assertEqual(usuario.fecha_nacimiento, date(1990, 5, 6))
+        self.assertEqual(usuario.username, "perfil-editable")
+        self.assertEqual(usuario.email, "perfil@example.com")
+        self.assertEqual(usuario.rol, Usuario.Rol.FAMILIAR)
+
+    def test_google_profile_photo_is_used_when_no_custom_avatar_exists(self):
+        usuario = self.crear_usuario("perfil-google")
+        foto_google = "https://lh3.googleusercontent.com/a/perfil"
+        SocialAccount.objects.create(
+            user=usuario,
+            provider="google",
+            uid="google-perfil",
+            extra_data={"picture": foto_google},
+        )
+        self.client.force_login(usuario)
+
+        response = self.client.get(reverse("accounts:perfil"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["foto_perfil_url"], foto_google)
+        self.assertContains(response, foto_google)
+
+    def test_profile_photo_upload_is_compressed_and_used_instead_of_google_photo(self):
+        usuario = self.crear_usuario("perfil-foto")
+        foto_google = "https://lh3.googleusercontent.com/a/perfil-foto"
+        SocialAccount.objects.create(
+            user=usuario,
+            provider="google",
+            uid="google-perfil-foto",
+            extra_data={"picture": foto_google},
+        )
+        self.client.force_login(usuario)
+        buffer = BytesIO()
+        Image.new("RGB", (640, 640), color="blue").save(buffer, format="PNG")
+        imagen = SimpleUploadedFile("perfil.png", buffer.getvalue(), content_type="image/png")
+
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            response = self.client.post(
+                reverse("accounts:perfil"),
+                {
+                    "first_name": "Foto",
+                    "last_name": "",
+                    "telefono": "",
+                    "fecha_nacimiento": "",
+                    "avatar": imagen,
+                },
+            )
+
+            self.assertRedirects(response, reverse("accounts:perfil"))
+            usuario.refresh_from_db()
+            self.assertTrue(usuario.avatar.name.endswith(".jpg"))
+            with Image.open(usuario.avatar.path) as avatar:
+                self.assertEqual(avatar.size, (512, 512))
+
+            response = self.client.get(reverse("accounts:perfil"))
+            self.assertContains(response, usuario.avatar.url)
+            self.assertNotContains(response, foto_google)
+
+    def test_profile_photo_ignores_non_google_image_urls(self):
+        usuario = self.crear_usuario("perfil-url-insegura")
+        foto_no_segura = "https://googleusercontent.com.evil.example/foto"
+        SocialAccount.objects.create(
+            user=usuario,
+            provider="google",
+            uid="google-perfil-url-insegura",
+            extra_data={"picture": foto_no_segura},
+        )
+        self.client.force_login(usuario)
+
+        response = self.client.get(reverse("accounts:perfil"))
+
+        self.assertIsNone(response.context["foto_perfil_url"])
+        self.assertNotContains(response, foto_no_segura)
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_password_reset_sends_email_for_an_active_local_account(self):

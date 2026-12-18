@@ -4,6 +4,8 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 from django.db.models import Q
 
+from family_finance.image_utils import comprimir_si_es_nuevo
+
 
 class UsuarioManager(UserManager):
     def create_superuser(self, username, email=None, password=None, **extra_fields):
@@ -48,6 +50,10 @@ class Usuario(AbstractUser):
 
     def __str__(self) -> str:
         return self.get_full_name() or self.username
+
+    def save(self, *args, **kwargs):
+        comprimir_si_es_nuevo(self, "avatar", max_ancho=512, calidad=85)
+        super().save(*args, **kwargs)
 
     def get_rol_display(self) -> str:
         if self.es_admin:

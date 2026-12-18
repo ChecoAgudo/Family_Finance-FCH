@@ -30,6 +30,32 @@ class RegistroUsuarioForm(UserCreationForm):
         return email
 
 
+class PerfilUsuarioForm(forms.ModelForm):
+    class Meta:
+        model = Usuario
+        fields = ("first_name", "last_name", "telefono", "fecha_nacimiento", "avatar")
+        labels = {
+            "first_name": "Nombre",
+            "last_name": "Apellido",
+            "telefono": "Teléfono",
+            "fecha_nacimiento": "Fecha de nacimiento",
+            "avatar": "Foto de perfil",
+        }
+        help_texts = {
+            "avatar": "Si no cargas una foto, se mostrará la de Google cuando esté disponible.",
+        }
+        widgets = {
+            "fecha_nacimiento": forms.DateInput(attrs={"type": "date"}),
+            "avatar": forms.ClearableFileInput(attrs={"accept": "image/*"}),
+        }
+
+    def clean_avatar(self):
+        avatar = self.cleaned_data.get("avatar")
+        if avatar and avatar.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("La foto debe pesar menos de 5 MB.")
+        return avatar
+
+
 class EspacioGrupoForm(forms.ModelForm):
     class Meta:
         model = EspacioFinanciero

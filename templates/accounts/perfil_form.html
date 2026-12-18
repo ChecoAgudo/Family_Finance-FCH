@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Editar perfil | Finanzas Hogar{% endblock %}
+{% block content %}
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="eyebrow">Cuenta personal</div>
+      <h1>Editar perfil</h1>
+      <p>Actualiza tu información y tu foto de perfil.</p>
+    </div>
+  </header>
+
+  <section class="form-card profile-form-card">
+    <div class="profile-edit-preview">
+      {% if foto_perfil_url %}
+        <img class="profile-avatar profile-avatar-image" src="{{ foto_perfil_url }}" alt="" aria-hidden="true" referrerpolicy="no-referrer">
+      {% else %}
+        <span class="profile-avatar" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+      {% endif %}
+      <div>
+        <strong>Foto de perfil</strong>
+        <small>Se mostrará en el menú y en tu cuenta.</small>
+      </div>
+    </div>
+
+    <div class="profile-account-details">
+      <div><small>Nombre de usuario</small><span>{{ user.username }}</span></div>
+      <div><small>Correo electrónico</small><span>{{ user.email|default:"No registrado" }}</span></div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="form-error-summary">{{ form.non_field_errors }}</div>
+      {% endif %}
+      <div class="form-fields">
+        {% for field in form %}
+          <div>
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<small class="form-help">{{ field.help_text }}</small>{% endif %}
+            {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="button">Guardar cambios</button>
+        <a href="{% url 'family_admin' %}" class="button-secondary">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

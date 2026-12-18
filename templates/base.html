@@ -21,7 +21,7 @@
   </script>
   <title>{% block title %}Finanzas Familiares{% endblock %}</title>
   <link rel="icon" type="image/png" href="{% static 'images/system-logo.png' %}?v=1">
-  <link rel="stylesheet" href="{% static 'css/application.css' %}?v=sidebar-icons-5">
+  <link rel="stylesheet" href="{% static 'css/application.css' %}?v=profile-1">
   <script src="{% static 'js/theme.js' %}" defer></script>
   <script src="{% static 'js/sidebar.js' %}?v=sidebar-icons-5" defer></script>
 </head>
@@ -38,7 +38,11 @@
         </a>
 
         <div class="profile-card">
-          <span class="profile-avatar" title="{{ user.get_full_name|default:user.username }}">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+          {% if foto_perfil_url %}
+            <img class="profile-avatar profile-avatar-image" src="{{ foto_perfil_url }}" alt="" aria-hidden="true" referrerpolicy="no-referrer">
+          {% else %}
+            <span class="profile-avatar" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+          {% endif %}
           <span class="profile-copy">
             <strong>{{ user.get_full_name|default:user.username }}</strong>
             <small>Rol: {{ user.get_rol_display }}</small>

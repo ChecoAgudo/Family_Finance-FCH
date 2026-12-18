@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.generic import CreateView
 
-from .forms import CodigoInvitacionForm, EspacioGrupoForm, RegistroUsuarioForm
+from .forms import CodigoInvitacionForm, EspacioGrupoForm, PerfilUsuarioForm, RegistroUsuarioForm
 from .models import EspacioFinanciero, MembresiaEspacio, Usuario
 from .space_utils import SESSION_SPACE_KEY, espacio_actual, espacio_accesible
 
@@ -38,6 +38,22 @@ class RegistroUsuarioView(CreateView):
         login(self.request, self.object, backend="django.contrib.auth.backends.ModelBackend")
         messages.success(self.request, "Tu cuenta personal fue creada.")
         return response
+
+
+@login_required
+def editar_perfil(request):
+    datos = request.POST if request.method == "POST" else None
+    archivos = request.FILES if request.method == "POST" else None
+    form = PerfilUsuarioForm(
+        datos,
+        archivos,
+        instance=request.user,
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Tu perfil se actualizó correctamente.")
+        return redirect("accounts:perfil")
+    return render(request, "accounts/perfil_form.html", {"form": form})
 
 
 @login_required
