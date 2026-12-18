@@ -20,6 +20,7 @@
     })();
   </script>
   <title>{% block title %}Finanzas Familiares{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static 'images/system-logo.png' %}?v=1">
   <link rel="stylesheet" href="{% static 'css/application.css' %}?v=sidebar-icons-5">
   <script src="{% static 'js/theme.js' %}" defer></script>
   <script src="{% static 'js/sidebar.js' %}?v=sidebar-icons-5" defer></script>
@@ -32,7 +33,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12"></path></svg>
         </button>
         <a class="brand" href="{% url 'dashboard' %}">
-          <span class="brand-mark" aria-hidden="true">$</span>
+          <img class="brand-mark" src="{% static 'images/system-logo.png' %}" width="48" height="48" alt="" aria-hidden="true">
           <span class="brand-name">Finanzas Hogar<small>&amp; E-Commerce</small></span>
         </a>
 

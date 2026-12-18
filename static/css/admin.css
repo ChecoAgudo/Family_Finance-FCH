@@ -81,17 +81,12 @@ body {
 #site-name a:link, #site-name a:visited { color: #fff; text-decoration: none; }
 .admin-brand a { display: inline-flex; align-items: center; gap: 11px; }
 .admin-brand-mark {
-  display: grid;
+  display: block;
+  flex: 0 0 auto;
   width: 40px;
   height: 40px;
-  place-items: center;
-  border: 1px solid #ffffff4d;
-  border-radius: 12px;
-  color: white;
-  background: linear-gradient(145deg, #32c1e9, #0879d8);
-  font-size: 21px;
-  font-weight: 800;
-  box-shadow: 0 5px 15px #04133240;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 7px #0005);
 }
 #user-tools {
   display: flex;

@@ -83,16 +83,12 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .sidebar-toggle svg { display: block; flex: 0 0 16px; width: 16px !important; height: 16px !important; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.2; }
 .brand { display: flex; align-items: center; gap: 12px; color: white; text-decoration: none; }
 .brand-mark {
-  display: grid;
+  display: block;
+  flex: 0 0 auto;
   width: 48px;
   height: 48px;
-  place-items: center;
-  border-radius: 15px;
-  color: white;
-  background: linear-gradient(145deg, #39c7ee, #0879d8);
-  font-size: 25px;
-  font-weight: 800;
-  box-shadow: 0 8px 20px #0003;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 8px #0005);
 }
 .brand-name { font-size: 18px; font-weight: 750; line-height: 1.15; letter-spacing: -.3px; }
 .brand-name small { display: block; margin-top: 4px; color: #b6c5e1; font-size: 13px; font-weight: 450; }

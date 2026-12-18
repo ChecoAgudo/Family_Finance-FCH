@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load widget_tweaks socialaccount %}
+{% load static widget_tweaks socialaccount %}
 {% block title %}Crear cuenta | Finanzas Hogar{% endblock %}
 {% block content %}
 <section class="login-panel">
   <div class="login-brand">
-    <span class="brand-mark" aria-hidden="true">$</span>
+    <img class="brand-mark" src="{% static 'images/system-logo.png' %}" width="54" height="54" alt="" aria-hidden="true">
     <h1>CREAR<br>CUENTA<br>PERSONAL</h1>
   </div>
   <p class="login-subtitle">Tus finanzas serán privadas; podrás compartir un espacio grupal más adelante.</p>
