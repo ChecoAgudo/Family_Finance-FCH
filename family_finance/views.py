@@ -87,6 +87,12 @@ def dashboard(request):
 
     # Línea de servicios básicos: usa los movimientos cuando no hay un registro mensual dedicado.
     tipos_linea = [t for t in TipoServicio.choices if t[0] != TipoServicio.MERCADO]
+    colores_categorias_servicio = dict(
+        Categoria.objects.filter(
+            tipo=Categoria.Tipo.EGRESO,
+            nombre__in=[etiqueta for _, etiqueta in tipos_linea],
+        ).values_list("nombre", "color")
+    )
     periodos = set(meses)
     registros_servicio = {
         (registro["tipo"], registro["anio"], registro["mes"]): float(registro["monto"])
@@ -129,7 +135,13 @@ def dashboard(request):
             monto_registro = registros_servicio.get((valor, y, m))
             monto_movimientos = movimientos_servicio.get((etiqueta, y, m))
             datos.append(monto_registro if monto_registro is not None else monto_movimientos)
-        series_servicios.append({"etiqueta": etiqueta, "datos": datos})
+        series_servicios.append(
+            {
+                "etiqueta": etiqueta,
+                "datos": datos,
+                "color": colores_categorias_servicio.get(etiqueta),
+            }
+        )
 
     contexto = {
         "saldo_familiar": saldo_familiar,

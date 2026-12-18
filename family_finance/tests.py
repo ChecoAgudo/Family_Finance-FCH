@@ -17,13 +17,15 @@ class DashboardServiciosTests(TestCase):
         self.usuario = Usuario.objects.create_user(username="familiar", password="test-pass")
         self.espacio = self.usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
 
-    def obtener_series(self):
+    def obtener_contexto(self):
         request = RequestFactory().get("/")
         request.user = self.usuario
         request.session = {}
         with patch("family_finance.views.render", side_effect=lambda _request, _template, context: context):
-            contexto = dashboard(request)
-        return json.loads(contexto["chart_servicios"])["series"]
+            return dashboard(request)
+
+    def obtener_series(self):
+        return json.loads(self.obtener_contexto()["chart_servicios"])["series"]
 
     @patch("family_finance.views.timezone.localdate", return_value=date(2026, 12, 12))
     def test_chart_uses_monthly_expense_movements_when_no_service_record_exists(self, _localdate):
@@ -80,6 +82,27 @@ class DashboardServiciosTests(TestCase):
         luz_serie = next(item for item in series if item["etiqueta"] == "Luz")
 
         self.assertEqual(luz_serie["datos"][4], 100.0)
+
+    def test_service_chart_uses_the_matching_expense_category_color(self):
+        internet_categoria = Categoria.objects.create(
+            nombre="Internet",
+            tipo=Categoria.Tipo.EGRESO,
+            color="#8B5CF6",
+        )
+        Movimiento.objects.create(
+            categoria=internet_categoria,
+            usuario=self.usuario,
+            espacio=self.espacio,
+            monto=Decimal("45.00"),
+        )
+
+        contexto = self.obtener_contexto()
+        series_servicios = json.loads(contexto["chart_servicios"])["series"]
+        gastos_por_categoria = json.loads(contexto["chart_gastos_categoria"])
+        colores_gastos = dict(zip(gastos_por_categoria["labels"], gastos_por_categoria["colores"]))
+        internet = next(item for item in series_servicios if item["etiqueta"] == "Internet")
+
+        self.assertEqual(internet["color"], colores_gastos["Internet"])
 
     def test_dashboard_formats_currency_with_two_decimal_places(self):
         ingreso = Categoria.objects.create(nombre="Ingreso prueba", tipo=Categoria.Tipo.INGRESO)

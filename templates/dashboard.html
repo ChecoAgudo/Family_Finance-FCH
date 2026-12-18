@@ -110,8 +110,8 @@
       datasets: dataServ.series.map((s, i) => ({
         label: s.etiqueta,
         data: s.datos,
-        borderColor: coloresServicios[i % coloresServicios.length],
-        backgroundColor: coloresServicios[i % coloresServicios.length],
+        borderColor: s.color || coloresServicios[i % coloresServicios.length],
+        backgroundColor: s.color || coloresServicios[i % coloresServicios.length],
         spanGaps: true,
         tension: 0.3,
       })),
