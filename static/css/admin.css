@@ -240,6 +240,27 @@ input:focus, textarea:focus, select:focus { border-color: #3985f4; box-shadow: 0
 #nav-sidebar .current-model { color: #0c4cad; background: var(--selected-bg); }
 .paginator { padding: 10px 0; }
 .messagelist li { border-radius: 10px; box-shadow: none; }
+.addlink, .changelink, .deletelink {
+  position: relative;
+  padding-left: 21px !important;
+  background: none !important;
+}
+.addlink::before, .changelink::before, .deletelink::before {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  content: "";
+  transform: translateY(-50%);
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+.addlink::before { -webkit-mask-image: url("../images/icons/actions/add.svg"); mask-image: url("../images/icons/actions/add.svg"); }
+.changelink::before { -webkit-mask-image: url("../images/icons/actions/edit.svg"); mask-image: url("../images/icons/actions/edit.svg"); }
+.deletelink { color: var(--error-fg) !important; }
+.deletelink::before { -webkit-mask-image: url("../images/icons/actions/delete.svg"); mask-image: url("../images/icons/actions/delete.svg"); }
 
 html[data-theme="dark"] #content h1 { color: #91c8ff; }
 html[data-theme="dark"] #content-related,

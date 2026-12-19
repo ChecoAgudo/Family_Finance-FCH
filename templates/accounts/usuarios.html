@@ -19,7 +19,7 @@
             <td>{% if cuenta.is_active %}Activa{% else %}Desactivada{% endif %}</td>
             <td>
               {% if perms.accounts.change_usuario %}
-                <a class="text-link" href="{% url 'admin:accounts_usuario_change' cuenta.pk %}">Editar perfil</a>
+                <a class="text-link" href="{% url 'admin:accounts_usuario_change' cuenta.pk %}"><span class="action-icon action-icon--edit" aria-hidden="true"></span>Editar perfil</a>
               {% else %}
                 <span>—</span>
               {% endif %}
@@ -31,7 +31,7 @@
                 <form method="post" action="{% url 'accounts:cambiar_estado_cuenta' cuenta.pk %}">
                   {% csrf_token %}
                   {% if cuenta.is_active %}
-                    <button class="button-secondary" type="submit" name="accion" value="desactivar">Desactivar</button>
+                    <button class="button-secondary account-state-button account-state-button--deactivate" type="submit" name="accion" value="desactivar"><span class="action-icon action-icon--deactivate" aria-hidden="true"></span>Desactivar</button>
                   {% else %}
                     <button class="button-secondary" type="submit" name="accion" value="activar">Activar</button>
                   {% endif %}

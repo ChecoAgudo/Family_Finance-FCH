@@ -236,6 +236,22 @@ html[data-sidebar-collapsed="true"] .logout-link { justify-content: center; padd
 .button-secondary:hover { background: #f7faff; }
 .button-danger { background: var(--red); box-shadow: none; }
 .button-danger:hover { background: #c93742; }
+.action-icon {
+  display: inline-block;
+  flex: 0 0 1.15em;
+  width: 1.15em;
+  height: 1.15em;
+  background-color: currentColor;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+.action-icon--add { -webkit-mask-image: url("../images/icons/actions/add.svg"); mask-image: url("../images/icons/actions/add.svg"); }
+.action-icon--edit { -webkit-mask-image: url("../images/icons/actions/edit.svg"); mask-image: url("../images/icons/actions/edit.svg"); }
+.action-icon--delete { -webkit-mask-image: url("../images/icons/actions/delete.svg"); mask-image: url("../images/icons/actions/delete.svg"); }
+.action-icon--receipt { -webkit-mask-image: url("../images/icons/actions/receipt-view.svg"); mask-image: url("../images/icons/actions/receipt-view.svg"); }
+.action-icon--deactivate { -webkit-mask-image: url("../images/icons/actions/deactivate-user.svg"); mask-image: url("../images/icons/actions/deactivate-user.svg"); }
+.account-state-button--deactivate { border-color: #ffd3d6; color: #c23e49; background: #fff7f7; }
+.account-state-button--deactivate:hover { background: #ffeded; }
 .surface, .metric-card, .chart-card, .form-card {
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -278,7 +294,9 @@ html[data-sidebar-collapsed="true"] .logout-link { justify-content: center; padd
 .movement-description { font-size: 13px; font-weight: 560; }
 .movement-amount { font-size: 13px; font-weight: 750; text-align: right; white-space: nowrap; }
 .movement-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.text-link { color: #087eae; font-size: 12px; font-weight: 650; text-decoration: none; }
+.text-link { display: inline-flex; align-items: center; gap: 4px; color: #087eae; font-size: 12px; font-weight: 650; text-decoration: none; }
+.text-link--receipt { color: #087eae; }
+.text-link--delete { color: var(--red); }
 .status-pill { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 999px; color: #168d68; background: #e9faf3; font-size: 11px; font-weight: 650; }
 .status-pill.pending { color: #b77912; background: #fff7e5; }
 .empty-state { padding: 34px 12px; color: #8793a5; font-size: 14px; text-align: center; }
@@ -438,8 +456,12 @@ html[data-theme="dark"] .form-card h1 { color: #91c8ff; }
 html[data-theme="dark"] .nav-link.is-active { color: #e9f2ff; background: #1b3c70; }
 html[data-theme="dark"] .button-secondary,
 html[data-theme="dark"] .filter-pill { border-color: var(--line); color: var(--ink); background: var(--surface); }
+html[data-theme="dark"] .account-state-button--deactivate { border-color: #71343d; color: #ff9aa1; background: #351f2a; }
+html[data-theme="dark"] .account-state-button--deactivate:hover { background: #49252d; }
 html[data-theme="dark"] .button-secondary:hover,
 html[data-theme="dark"] .filter-pill:hover { background: #1b355e; }
+html[data-theme="dark"] .text-link,
+html[data-theme="dark"] .text-link--receipt { color: #77c8f1; }
 html[data-theme="dark"] .movement-header,
 html[data-theme="dark"] .detail-stat { color: #bac8dc; background: #172f53; }
 html[data-theme="dark"] .movement-row,
@@ -465,6 +487,7 @@ html[data-theme="dark"] .status-pill,
 html[data-theme="dark"] .tag { color: #74dfb4; background: #123e3c; }
 html[data-theme="dark"] .status-pill.pending { color: #f2c56b; background: #473719; }
 html[data-theme="dark"] .tag.negative { color: #ff9aa1; background: #4a252d; }
+html[data-theme="dark"] .text-link--delete { color: #ff9aa1; }
 html[data-theme="dark"] .service-card .service-alert { color: #ff9aa1; }
 html[data-theme="dark"] .account-table th,
 html[data-theme="dark"] .account-table td { border-color: var(--line); }

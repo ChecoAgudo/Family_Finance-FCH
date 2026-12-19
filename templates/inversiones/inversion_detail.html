@@ -45,7 +45,7 @@
           {{ field|add_class:"form-control" }}
           {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
         {% endfor %}
-        <button type="submit" class="button-secondary">＋ Agregar gasto</button>
+        <button type="submit" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Agregar gasto</button>
       </form>
     </section>
 
@@ -65,7 +65,7 @@
           {{ field|add_class:"form-control" }}
           {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
         {% endfor %}
-        <button type="submit" class="button">＋ Agregar venta</button>
+        <button type="submit" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Agregar venta</button>
       </form>
     </section>
   </div>

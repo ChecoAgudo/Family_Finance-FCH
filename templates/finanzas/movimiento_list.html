@@ -8,7 +8,7 @@
       <h1>Flujo de caja</h1>
       <p>Historial de movimientos del espacio activo</p>
     </div>
-    <a href="{% url 'finanzas:movimiento_create' %}" class="button">＋ Nuevo registro</a>
+    <a href="{% url 'finanzas:movimiento_create' %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Nuevo registro</a>
   </header>
 
   <section class="balance-banner">
@@ -59,15 +59,15 @@
           {% if m.tipo == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto|floatformat:2 }}
         </span>
         <div class="movement-actions">
-          <a href="{% url 'finanzas:movimiento_update' m.id %}" class="text-link">Editar</a>
+          <a href="{% url 'finanzas:movimiento_update' m.id %}" class="text-link"><span class="action-icon action-icon--edit" aria-hidden="true"></span>Editar</a>
           {% if m.recibo %}
             {% if m.recibo_es_imagen %}
-              <button type="button" class="text-link" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')">Ver comprobante</button>
+              <button type="button" class="text-link text-link--receipt" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante</button>
             {% else %}
-              <a class="text-link" href="{% url 'finanzas:movimiento_receipt' m.id %}" target="_blank" rel="noopener">Ver comprobante</a>
+              <a class="text-link text-link--receipt" href="{% url 'finanzas:movimiento_receipt' m.id %}" target="_blank" rel="noopener"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante</a>
             {% endif %}
           {% endif %}
-          <a href="{% url 'finanzas:movimiento_delete' m.id %}" class="text-link" style="color: var(--red);">Eliminar</a>
+          <a href="{% url 'finanzas:movimiento_delete' m.id %}" class="text-link text-link--delete"><span class="action-icon action-icon--delete" aria-hidden="true"></span>Eliminar</a>
         </div>
       </article>
       {% if m.recibo and m.recibo_es_imagen %}
