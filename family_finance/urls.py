@@ -14,6 +14,7 @@ urlpatterns = [
     path("oauth/", include("allauth.urls")),
     path("cuentas/", include("accounts.urls")),
     path("", views.dashboard, name="dashboard"),
+    path("dashboard/evolucion-categoria/", views.dashboard_evolucion, name="dashboard_evolucion"),
     path("familia/", views.family_admin, name="family_admin"),
     path("solo-admin/", views.solo_admin_demo, name="solo_admin_demo"),
     path("finanzas/", include("finanzas.urls")),

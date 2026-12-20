@@ -133,6 +133,22 @@ class DashboardFinanceChartsTests(TestCase):
         self.assertEqual(evolucion_gastos["datasets"][0]["color"], "#FACC15")
         self.assertEqual(evolucion_gastos["datasets"][1]["data"][indice_septiembre], 20.0)
 
+        self.client.force_login(self.usuario)
+        respuesta_api = self.client.get(
+            reverse("dashboard_evolucion"),
+            {"tipo": Categoria.Tipo.INGRESO},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(respuesta_api.status_code, 200)
+        self.assertEqual(respuesta_api.json(), evolucion_ingresos)
+
+        respuesta_api_invalida = self.client.get(
+            reverse("dashboard_evolucion"),
+            {"tipo": "desconocido"},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(respuesta_api_invalida.status_code, 400)
+
         contexto_tipo_invalido = self.obtener_contexto({"evolucion_tipo": "desconocido"})
         self.assertEqual(contexto_tipo_invalido["tipo_evolucion_dashboard"], Categoria.Tipo.EGRESO)
 

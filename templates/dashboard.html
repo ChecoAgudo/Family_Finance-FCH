@@ -62,16 +62,27 @@
           <h2>Evolución por categoría</h2>
           <p>Últimos 6 meses · Bs.</p>
         </div>
-        <form method="get" class="dashboard-chart-filter">
+        <form
+          id="dashboard-evolution-filter"
+          method="get"
+          action="{% url 'dashboard' %}"
+          data-endpoint="{% url 'dashboard_evolucion' %}"
+          data-applied-type="{{ tipo_evolucion_dashboard }}"
+          class="dashboard-chart-filter {% if tipo_evolucion_dashboard == 'INGRESO' %}dashboard-chart-filter--income{% else %}dashboard-chart-filter--expense{% endif %}"
+        >
           <label for="evolucion-tipo">Mostrar</label>
           <select id="evolucion-tipo" name="evolucion_tipo">
             {% for valor, etiqueta in tipos_evolucion_dashboard %}
               <option value="{{ valor }}" {% if tipo_evolucion_dashboard == valor %}selected{% endif %}>{{ etiqueta }}</option>
             {% endfor %}
           </select>
-          <button type="submit" class="button-secondary">Filtrar</button>
+          <button type="submit" class="button-secondary dashboard-chart-filter-submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.1l-3.6 1.8v-6.9L4 5Z"></path></svg>
+            <span>Filtrar</span>
+          </button>
         </form>
       </div>
+      <p id="dashboard-evolution-status" class="dashboard-chart-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
       <div class="chart-wrap"><canvas id="chartEvolucionCategoria"></canvas></div>
     </article>
   </section>
@@ -138,7 +149,7 @@
   });
 
   const dataEvolucionCategoria = {{ chart_evolucion_categoria|safe }};
-  new Chart(document.getElementById('chartEvolucionCategoria'), {
+  const chartEvolucionCategoria = new Chart(document.getElementById('chartEvolucionCategoria'), {
     type: 'line',
     data: {
       labels: dataEvolucionCategoria.labels,
@@ -167,6 +178,80 @@
         y: { beginAtZero: true, ticks: { callback: (valor) => `Bs. ${formatoMonto(valor)}` } },
       },
     },
+  });
+
+  const filtroEvolucion = document.getElementById('dashboard-evolution-filter');
+  const tipoEvolucion = document.getElementById('evolucion-tipo');
+  const estadoEvolucion = document.getElementById('dashboard-evolution-status');
+  const botonFiltroEvolucion = filtroEvolucion.querySelector('button[type="submit"]');
+  const textoBotonFiltroEvolucion = botonFiltroEvolucion.querySelector('span');
+
+  filtroEvolucion.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const tipo = tipoEvolucion.value;
+    const parametros = new URLSearchParams({ tipo });
+
+    filtroEvolucion.setAttribute('aria-busy', 'true');
+    tipoEvolucion.disabled = true;
+    botonFiltroEvolucion.disabled = true;
+    textoBotonFiltroEvolucion.textContent = 'Aplicando...';
+    estadoEvolucion.hidden = false;
+    estadoEvolucion.classList.remove('is-error');
+    estadoEvolucion.setAttribute('role', 'status');
+    estadoEvolucion.textContent = 'Actualizando la evolución por categoría...';
+
+    try {
+      const respuesta = await fetch(`${filtroEvolucion.dataset.endpoint}?${parametros}`, {
+        headers: { Accept: 'application/json' },
+      });
+      const datos = await respuesta.json();
+      if (!respuesta.ok) {
+        throw new Error(datos.error || 'No se pudo aplicar el filtro.');
+      }
+      if (
+        !Array.isArray(datos.labels)
+        || !Array.isArray(datos.datasets)
+        || !datos.datasets.every((dataset) => Array.isArray(dataset.data) && dataset.data.length === datos.labels.length)
+      ) {
+        throw new Error('La respuesta del filtro no tiene un formato válido.');
+      }
+
+      chartEvolucionCategoria.data.labels = datos.labels;
+      chartEvolucionCategoria.data.datasets = datos.datasets.map((dataset) => ({
+        label: dataset.label,
+        data: dataset.data,
+        borderColor: dataset.color,
+        backgroundColor: dataset.color,
+        pointBackgroundColor: dataset.color,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        borderWidth: 2.5,
+        tension: 0.35,
+        fill: false,
+      }));
+      chartEvolucionCategoria.update();
+
+      filtroEvolucion.dataset.appliedType = tipo;
+      filtroEvolucion.classList.toggle('dashboard-chart-filter--income', tipo === 'INGRESO');
+      filtroEvolucion.classList.toggle('dashboard-chart-filter--expense', tipo === 'EGRESO');
+      const url = new URL(window.location.href);
+      url.searchParams.set('evolucion_tipo', tipo);
+      window.history.replaceState(window.history.state, '', url);
+      estadoEvolucion.textContent = tipo === 'INGRESO'
+        ? 'Evolución de ingresos actualizada.'
+        : 'Evolución de gastos actualizada.';
+    } catch (error) {
+      tipoEvolucion.value = filtroEvolucion.dataset.appliedType;
+      estadoEvolucion.classList.add('is-error');
+      estadoEvolucion.setAttribute('role', 'alert');
+      estadoEvolucion.textContent = 'No se pudo actualizar el gráfico. Intenta nuevamente.';
+      console.error('Error al aplicar el filtro de evolución por categoría:', error);
+    } finally {
+      filtroEvolucion.removeAttribute('aria-busy');
+      tipoEvolucion.disabled = false;
+      botonFiltroEvolucion.disabled = false;
+      textoBotonFiltroEvolucion.textContent = 'Filtrar';
+    }
   });
 
 </script>

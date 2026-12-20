@@ -58,7 +58,8 @@ la Fase 2: agrega los datos reales de los módulos financieros y los sirve como
 JSON embebido para que Chart.js (vía CDN) dibuje el comparativo mensual, las
 distribuciones de Ingresos y Gastos por categoría, y la evolución mensual de
 cada categoría durante los últimos seis meses. Esta última permite seleccionar
-el tipo de movimiento y respeta el espacio financiero activo.
+el tipo de movimiento, respeta el espacio financiero activo y actualiza el
+gráfico sin recargar la página.
 `README_DEPLOY.md` cubre Wi-Fi local, Render, Neon/Supabase y
 Cloudinary — son solo variables de entorno, el código ya está listo.
 

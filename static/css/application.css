@@ -276,9 +276,16 @@ html[data-sidebar-collapsed="true"] .logout-link { justify-content: center; padd
 .chart-card--wide { grid-column: 1 / -1; }
 .chart-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .dashboard-chart-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dashboard-chart-filter--income { --dashboard-filter-accent: var(--green); }
+.dashboard-chart-filter--expense { --dashboard-filter-accent: var(--red); }
 .dashboard-chart-filter label { color: var(--muted); font-size: 12px; font-weight: 650; }
 .dashboard-chart-filter select { min-height: 38px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
 .dashboard-chart-filter .button-secondary { min-height: 38px; padding: 7px 12px; }
+.dashboard-chart-filter-submit { border-color: var(--dashboard-filter-accent); color: var(--dashboard-filter-accent); }
+.dashboard-chart-filter-submit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.dashboard-chart-filter-submit:disabled { cursor: wait; opacity: .7; }
+.dashboard-chart-status { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.dashboard-chart-status.is-error { color: var(--red); }
 .chart-wrap { position: relative; height: 280px; margin-top: 18px; }
 .chart-wrap canvas { max-width: 100%; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
@@ -502,6 +509,7 @@ html[data-theme="dark"] .nav-link.is-active { color: #e9f2ff; background: #1b3c7
 html[data-theme="dark"] .button-secondary,
 html[data-theme="dark"] .filter-pill { border-color: var(--line); color: var(--ink); background: var(--surface); }
 html[data-theme="dark"] .dashboard-chart-filter select { border-color: var(--line); color: var(--ink); background: #0d1e3b; }
+html[data-theme="dark"] .dashboard-chart-filter .dashboard-chart-filter-submit { border-color: var(--dashboard-filter-accent); color: var(--dashboard-filter-accent); background: var(--surface); }
 html[data-theme="dark"] .account-state-button--deactivate { border-color: #71343d; color: #ff9aa1; background: #351f2a; }
 html[data-theme="dark"] .account-state-button--deactivate:hover { background: #49252d; }
 html[data-theme="dark"] .button-secondary:hover,

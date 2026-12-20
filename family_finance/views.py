@@ -5,9 +5,10 @@ from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from accounts.decorators import rol_requerido
 from accounts.models import Usuario
@@ -50,9 +51,9 @@ PALETA_CATEGORIAS_DASHBOARD = (
 )
 
 
-def _ultimos_n_meses(n=6):
+def _ultimos_n_meses(n=6, hoy=None):
     """Devuelve [(año, mes), ...] de los últimos n meses, terminando en el actual."""
-    hoy = timezone.localdate()
+    hoy = hoy or timezone.localdate()
     meses = []
     anio, mes = hoy.year, hoy.month
     for _ in range(n):
@@ -76,6 +77,63 @@ def _color_categoria_dashboard(tipo, nombre, color):
         return color
     indice = sum((posicion + 1) * ord(caracter) for posicion, caracter in enumerate(nombre))
     return PALETA_CATEGORIAS_DASHBOARD[indice % len(PALETA_CATEGORIAS_DASHBOARD)]
+
+
+def _chart_evolucion_categoria(espacio, tipo, hoy):
+    meses = _ultimos_n_meses(6, hoy)
+    etiquetas_meses = [f"{month_abbr[mes]} {anio}" for anio, mes in meses]
+    inicio_periodo = date(meses[0][0], meses[0][1], 1)
+    fin_periodo = date(hoy.year, hoy.month, monthrange(hoy.year, hoy.month)[1])
+    indice_mes = {mes: indice for indice, mes in enumerate(meses)}
+    series_por_categoria = {}
+    movimientos = (
+        Movimiento.objects.filter(
+            espacio=espacio,
+            tipo=tipo,
+            fecha__gte=inicio_periodo,
+            fecha__lte=fin_periodo,
+        )
+        .values(
+            "categoria_id",
+            "categoria__nombre",
+            "categoria__color",
+            "fecha__year",
+            "fecha__month",
+        )
+        .annotate(total=Sum("monto"))
+        .order_by("categoria__nombre", "fecha__year", "fecha__month")
+    )
+    for movimiento in movimientos:
+        categoria_id = movimiento["categoria_id"]
+        serie = series_por_categoria.setdefault(
+            categoria_id,
+            {
+                "nombre": movimiento["categoria__nombre"],
+                "color_categoria": movimiento["categoria__color"],
+                "datos": [Decimal("0.00") for _ in meses],
+                "total": Decimal("0.00"),
+            },
+        )
+        total = movimiento["total"]
+        indice = indice_mes[(movimiento["fecha__year"], movimiento["fecha__month"])]
+        serie["datos"][indice] += total
+        serie["total"] += total
+
+    series_evolucion = sorted(
+        series_por_categoria.values(),
+        key=lambda serie: (-serie["total"], serie["nombre"]),
+    )
+    return {
+        "labels": etiquetas_meses,
+        "datasets": [
+            {
+                "label": serie["nombre"],
+                "data": [float(total) for total in serie["datos"]],
+                "color": _color_categoria_dashboard(tipo, serie["nombre"], serie["color_categoria"]),
+            }
+            for serie in series_evolucion
+        ],
+    }
 
 
 @login_required
@@ -114,7 +172,7 @@ def dashboard(request):
         inv.ganancia_neta for inv in Inversion.objects.filter(espacio=espacio, activa=True)
     )
 
-    meses = _ultimos_n_meses(6)
+    meses = _ultimos_n_meses(6, hoy)
     etiquetas_meses = [f"{month_abbr[m]} {y}" for y, m in meses]
 
     ingresos_mensuales = [
@@ -142,63 +200,6 @@ def dashboard(request):
     tipo_evolucion = request.GET.get("evolucion_tipo", Categoria.Tipo.EGRESO)
     if tipo_evolucion not in Categoria.Tipo.values:
         tipo_evolucion = Categoria.Tipo.EGRESO
-
-    inicio_periodo = date(meses[0][0], meses[0][1], 1)
-    fin_periodo = date(hoy.year, hoy.month, monthrange(hoy.year, hoy.month)[1])
-    indice_mes = {mes: indice for indice, mes in enumerate(meses)}
-    series_por_categoria = {}
-    movimientos_evolucion = (
-        Movimiento.objects.filter(
-            espacio=espacio,
-            tipo=tipo_evolucion,
-            fecha__gte=inicio_periodo,
-            fecha__lte=fin_periodo,
-        )
-        .values(
-            "categoria_id",
-            "categoria__nombre",
-            "categoria__color",
-            "fecha__year",
-            "fecha__month",
-        )
-        .annotate(total=Sum("monto"))
-        .order_by("categoria__nombre", "fecha__year", "fecha__month")
-    )
-    for movimiento in movimientos_evolucion:
-        categoria_id = movimiento["categoria_id"]
-        serie = series_por_categoria.setdefault(
-            categoria_id,
-            {
-                "nombre": movimiento["categoria__nombre"],
-                "color_categoria": movimiento["categoria__color"],
-                "datos": [Decimal("0.00") for _ in meses],
-                "total": Decimal("0.00"),
-            },
-        )
-        total = movimiento["total"]
-        indice = indice_mes[(movimiento["fecha__year"], movimiento["fecha__month"])]
-        serie["datos"][indice] += total
-        serie["total"] += total
-
-    series_evolucion = sorted(
-        series_por_categoria.values(),
-        key=lambda serie: (-serie["total"], serie["nombre"]),
-    )
-    chart_evolucion_categoria = {
-        "labels": etiquetas_meses,
-        "datasets": [
-            {
-                "label": serie["nombre"],
-                "data": [float(total) for total in serie["datos"]],
-                "color": _color_categoria_dashboard(
-                    tipo_evolucion,
-                    serie["nombre"],
-                    serie["color_categoria"],
-                ),
-            }
-            for serie in series_evolucion
-        ],
-    }
 
     contexto = {
         "saldo_familiar": saldo_familiar,
@@ -236,7 +237,9 @@ def dashboard(request):
                 ],
             }
         ),
-        "chart_evolucion_categoria": json.dumps(chart_evolucion_categoria),
+        "chart_evolucion_categoria": json.dumps(
+            _chart_evolucion_categoria(espacio, tipo_evolucion, hoy)
+        ),
         "tipo_evolucion_dashboard": tipo_evolucion,
         "tipos_evolucion_dashboard": (
             (Categoria.Tipo.INGRESO, "Ingresos"),
@@ -244,6 +247,21 @@ def dashboard(request):
         ),
     }
     return render(request, "dashboard.html", contexto)
+
+
+@login_required
+@require_GET
+def dashboard_evolucion(request):
+    tipo = request.GET.get("tipo", Categoria.Tipo.EGRESO)
+    if tipo not in Categoria.Tipo.values:
+        return JsonResponse({"error": "El tipo de movimiento no es válido."}, status=400)
+    return JsonResponse(
+        _chart_evolucion_categoria(
+            espacio_actual(request),
+            tipo,
+            timezone.localdate(),
+        )
+    )
 
 
 @login_required
