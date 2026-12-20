@@ -17,7 +17,7 @@ urlpatterns = [
     path("familia/", views.family_admin, name="family_admin"),
     path("solo-admin/", views.solo_admin_demo, name="solo_admin_demo"),
     path("finanzas/", include("finanzas.urls")),
-    path("servicios/", include("servicios.urls")),
+    path("gastos/", include("servicios.urls")),
     path("inversiones/", include("inversiones.urls")),
 ]
 

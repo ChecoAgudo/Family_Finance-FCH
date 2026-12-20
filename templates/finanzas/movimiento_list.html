@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Caja / Recibos | Finanzas Hogar{% endblock %}
+{% block title %}{{ titulo_modulo }} | Finanzas Hogar{% endblock %}
 {% block content %}
 <div class="page">
   <header class="page-header">
     <div>
-      <div class="eyebrow">Caja familiar</div>
-      <h1>Flujo de caja</h1>
-      <p>Historial de movimientos del espacio activo</p>
+      <div class="eyebrow">{{ titulo_modulo }} familiares</div>
+      <h1>{{ titulo_modulo }}</h1>
+      <p>Historial de {{ titulo_modulo|lower }} del espacio activo</p>
     </div>
-    <a href="{% url 'finanzas:movimiento_create' %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Nuevo registro</a>
+    <a href="{% url movimiento_urls.create %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Nuevo {{ etiqueta_movimiento }}</a>
   </header>
 
   <section class="balance-banner">
@@ -18,14 +18,6 @@
     </div>
     <span aria-hidden="true" style="font-size: 30px; opacity: .8;">↗</span>
   </section>
-
-  <div class="filter-bar">
-    <nav class="filter-pills" aria-label="Filtrar movimientos">
-      <a href="?" class="filter-pill {% if not filtro_tipo %}is-selected{% endif %}">Todos</a>
-      <a href="?tipo=INGRESO" class="filter-pill {% if filtro_tipo == 'INGRESO' %}is-selected{% endif %}">Ingresos</a>
-      <a href="?tipo=EGRESO" class="filter-pill {% if filtro_tipo == 'EGRESO' %}is-selected{% endif %}">Egresos</a>
-    </nav>
-  </div>
 
   {% if actividad_movimientos %}
     <section class="surface movement-activity" aria-label="Actividad reciente">
@@ -45,7 +37,7 @@
     </section>
   {% endif %}
 
-  <section class="surface movement-list" aria-label="Movimientos registrados">
+  <section class="surface movement-list" aria-label="{{ titulo_modulo }} registrados">
     <div class="movement-header">
       <span>Fecha</span><span>Categoría</span><span>Descripción</span><span>Miembro</span><span style="text-align:right;">Monto</span><span>Comprobante / Acciones</span>
     </div>
@@ -55,38 +47,38 @@
         <span class="movement-category">{{ m.categoria.nombre }}</span>
         <span class="movement-description">{% if m.descripcion %}{{ m.descripcion }}{% else %}—{% endif %}</span>
         <span class="movement-member">{{ m.usuario }}</span>
-        <span class="movement-amount {% if m.tipo == 'INGRESO' %}metric-positive{% else %}metric-negative{% endif %}">
-          {% if m.tipo == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto|floatformat:2 }}
+        <span class="movement-amount {% if tipo_movimiento == 'INGRESO' %}metric-positive{% else %}metric-negative{% endif %}">
+          {% if tipo_movimiento == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto|floatformat:2 }}
         </span>
         <div class="movement-actions">
-          <a href="{% url 'finanzas:movimiento_update' m.id %}" class="text-link"><span class="action-icon action-icon--edit" aria-hidden="true"></span>Editar</a>
+          <a href="{% url movimiento_urls.update m.id %}" class="text-link"><span class="action-icon action-icon--edit" aria-hidden="true"></span>Editar</a>
           {% if m.recibo %}
             {% if m.recibo_es_imagen %}
               <button type="button" class="text-link text-link--receipt" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante</button>
             {% else %}
-              <a class="text-link text-link--receipt" href="{% url 'finanzas:movimiento_receipt' m.id %}" target="_blank" rel="noopener"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante</a>
+              <a class="text-link text-link--receipt" href="{% url movimiento_urls.receipt m.id %}" target="_blank" rel="noopener"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante</a>
             {% endif %}
           {% endif %}
-          <a href="{% url 'finanzas:movimiento_delete' m.id %}" class="text-link text-link--delete"><span class="action-icon action-icon--delete" aria-hidden="true"></span>Eliminar</a>
+          <a href="{% url movimiento_urls.delete m.id %}" class="text-link text-link--delete"><span class="action-icon action-icon--delete" aria-hidden="true"></span>Eliminar</a>
         </div>
       </article>
       {% if m.recibo and m.recibo_es_imagen %}
         <div id="modal-{{ m.id }}" class="receipt-modal hidden" onclick="this.classList.add('hidden')" role="dialog" aria-label="Recibo de {{ m.categoria.nombre }}">
-          <img src="{% url 'finanzas:movimiento_receipt' m.id %}" alt="Recibo de {{ m.categoria.nombre }}">
+          <img src="{% url movimiento_urls.receipt m.id %}" alt="Recibo de {{ m.categoria.nombre }}">
         </div>
       {% endif %}
     {% empty %}
-      <p class="empty-state">Todavía no hay movimientos registrados.</p>
+      <p class="empty-state">Todavía no hay {{ titulo_modulo|lower }} registrados.</p>
     {% endfor %}
   </section>
 
   {% if is_paginated %}
     <nav class="pagination" aria-label="Paginación">
       {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}">← Anterior</a>
+        <a href="?page={{ page_obj.previous_page_number }}">← Anterior</a>
       {% endif %}
       {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}">Siguiente →</a>
+        <a href="?page={{ page_obj.next_page_number }}">Siguiente →</a>
       {% endif %}
     </nav>
   {% endif %}

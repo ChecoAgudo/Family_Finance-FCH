@@ -282,14 +282,14 @@ class AccountsAndSpacesTests(TestCase):
         self.client.force_login(externo)
 
         respuesta_movimientos = self.client.get(reverse("finanzas:movimiento_list"))
-        respuesta_servicios = self.client.get(reverse("servicios:registro_list"))
+        respuesta_gastos = self.client.get(reverse("gastos:movimiento_list"))
         respuesta_inversiones = self.client.get(reverse("inversiones:inversion_list"))
         respuesta_detalle = self.client.get(
             reverse("inversiones:inversion_detail", args=[inversion.pk])
         )
 
         self.assertEqual(len(respuesta_movimientos.context["movimientos"]), 0)
-        self.assertEqual(len(respuesta_servicios.context["registros"]), 0)
+        self.assertEqual(len(respuesta_gastos.context["movimientos"]), 0)
         self.assertEqual(len(respuesta_inversiones.context["inversiones"]), 0)
         self.assertEqual(respuesta_detalle.status_code, 404)
 
@@ -298,24 +298,28 @@ class AccountsAndSpacesTests(TestCase):
         externo = self.crear_usuario("externo-edicion")
         espacio = usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
         categoria_egreso = Categoria.objects.create(nombre="Gasto original", tipo=Categoria.Tipo.EGRESO)
+        categoria_egreso_corregida = Categoria.objects.create(
+            nombre="Gasto corregido",
+            tipo=Categoria.Tipo.EGRESO,
+        )
         categoria_ingreso = Categoria.objects.create(nombre="Ingreso corregido", tipo=Categoria.Tipo.INGRESO)
         movimiento = self.crear_movimiento(usuario, espacio, categoria_egreso, "25.00")
         fecha = timezone.localdate().isoformat()
-        url_edicion = reverse("finanzas:movimiento_update", args=[movimiento.pk])
+        url_edicion = reverse("gastos:movimiento_update", args=[movimiento.pk])
 
         self.client.force_login(usuario)
         respuesta_formulario = self.client.get(url_edicion)
         self.assertEqual(respuesta_formulario.status_code, 200)
-        self.assertContains(respuesta_formulario, "Editar movimiento")
+        self.assertContains(respuesta_formulario, "Editar gasto")
         self.assertContains(respuesta_formulario, "Guardar cambios")
         self.assertContains(
-            self.client.get(reverse("finanzas:movimiento_list")),
-            reverse("finanzas:movimiento_update", args=[movimiento.pk]),
+            self.client.get(reverse("gastos:movimiento_list")),
+            reverse("gastos:movimiento_update", args=[movimiento.pk]),
         )
         respuesta = self.client.post(
             url_edicion,
             {
-                "categoria": categoria_ingreso.pk,
+                "categoria": categoria_egreso_corregida.pk,
                 "monto": "35.50",
                 "descripcion": "Dato corregido",
                 "fecha": fecha,
@@ -327,12 +331,12 @@ class AccountsAndSpacesTests(TestCase):
             },
         )
 
-        self.assertRedirects(respuesta, reverse("finanzas:movimiento_list"))
+        self.assertRedirects(respuesta, reverse("gastos:movimiento_list"))
         movimiento.refresh_from_db()
-        self.assertEqual(movimiento.categoria, categoria_ingreso)
+        self.assertEqual(movimiento.categoria, categoria_egreso_corregida)
         self.assertEqual(movimiento.monto, Decimal("35.50"))
         self.assertEqual(movimiento.descripcion, "Dato corregido")
-        self.assertEqual(movimiento.tipo, Categoria.Tipo.INGRESO)
+        self.assertEqual(movimiento.tipo, Categoria.Tipo.EGRESO)
         self.assertEqual(movimiento.usuario, usuario)
         self.assertEqual(movimiento.espacio, espacio)
 
@@ -343,15 +347,29 @@ class AccountsAndSpacesTests(TestCase):
         respuesta_sin_cambios = cliente_sin_cambios.post(
             url_edicion,
             {
-                "categoria": categoria_ingreso.pk,
+                "categoria": categoria_egreso_corregida.pk,
                 "monto": "35.50",
                 "descripcion": "Dato corregido",
                 "fecha": fecha,
             },
         )
-        self.assertRedirects(respuesta_sin_cambios, reverse("finanzas:movimiento_list"))
+        self.assertRedirects(respuesta_sin_cambios, reverse("gastos:movimiento_list"))
         self.assertFalse(list(get_messages(respuesta_sin_cambios.wsgi_request)))
         self.assertEqual(ActividadMovimiento.objects.count(), cantidad_actividades)
+
+        respuesta_categoria_incorrecta = self.client.post(
+            url_edicion,
+            {
+                "categoria": categoria_ingreso.pk,
+                "monto": "99.00",
+                "descripcion": "No debe cambiar de tipo",
+                "fecha": fecha,
+            },
+        )
+        self.assertEqual(respuesta_categoria_incorrecta.status_code, 200)
+        movimiento.refresh_from_db()
+        self.assertEqual(movimiento.categoria, categoria_egreso_corregida)
+        self.assertEqual(movimiento.monto, Decimal("35.50"))
 
         respuesta_invalida = self.client.post(
             url_edicion,
@@ -361,7 +379,7 @@ class AccountsAndSpacesTests(TestCase):
         self.assertContains(respuesta_invalida, "No se guardaron los cambios")
         self.assertContains(respuesta_invalida, "Debes seleccionar una categoría.")
         movimiento.refresh_from_db()
-        self.assertEqual(movimiento.categoria, categoria_ingreso)
+        self.assertEqual(movimiento.categoria, categoria_egreso_corregida)
         self.assertEqual(movimiento.monto, Decimal("35.50"))
 
         self.client.force_login(externo)
@@ -390,7 +408,7 @@ class AccountsAndSpacesTests(TestCase):
         MembresiaEspacio.objects.create(espacio=espacio, usuario=otro_miembro)
         categoria = Categoria.objects.create(nombre="Gasto compartido", tipo=Categoria.Tipo.EGRESO)
         movimiento = self.crear_movimiento(administrador, espacio, categoria, "18.00")
-        url_eliminacion = reverse("finanzas:movimiento_delete", args=[movimiento.pk])
+        url_eliminacion = reverse("gastos:movimiento_delete", args=[movimiento.pk])
 
         self.client.force_login(familiar)
         self.client.post(
@@ -398,7 +416,7 @@ class AccountsAndSpacesTests(TestCase):
             {"espacio_id": espacio.pk},
         )
         self.client.post(
-            reverse("finanzas:movimiento_update", args=[movimiento.pk]),
+            reverse("gastos:movimiento_update", args=[movimiento.pk]),
             {
                 "categoria": categoria.pk,
                 "monto": "19.00",
@@ -411,7 +429,7 @@ class AccountsAndSpacesTests(TestCase):
             reverse("accounts:seleccionar_espacio"),
             {"espacio_id": espacio.pk},
         )
-        respuesta_edicion = self.client.get(reverse("finanzas:movimiento_list"))
+        respuesta_edicion = self.client.get(reverse("gastos:movimiento_list"))
         self.assertContains(respuesta_edicion, "familiar-caja")
         self.assertContains(respuesta_edicion, "editado")
         self.assertContains(respuesta_edicion, "Actualizado por un miembro")
@@ -428,7 +446,7 @@ class AccountsAndSpacesTests(TestCase):
         self.assertTrue(Movimiento.objects.filter(pk=movimiento.pk).exists())
 
         respuesta_familiar = self.client.post(url_eliminacion)
-        self.assertRedirects(respuesta_familiar, reverse("finanzas:movimiento_list"))
+        self.assertRedirects(respuesta_familiar, reverse("gastos:movimiento_list"))
         self.assertFalse(Movimiento.objects.filter(pk=movimiento.pk).exists())
 
         self.client.force_login(otro_miembro)
@@ -436,7 +454,7 @@ class AccountsAndSpacesTests(TestCase):
             reverse("accounts:seleccionar_espacio"),
             {"espacio_id": espacio.pk},
         )
-        respuesta_actividad = self.client.get(reverse("finanzas:movimiento_list"))
+        respuesta_actividad = self.client.get(reverse("gastos:movimiento_list"))
         self.assertContains(respuesta_actividad, "familiar-caja")
         self.assertContains(respuesta_actividad, "editado")
         self.assertContains(respuesta_actividad, "eliminado")
@@ -449,7 +467,7 @@ class AccountsAndSpacesTests(TestCase):
         categoria = Categoria.objects.create(nombre="Compra con recibo", tipo=Categoria.Tipo.EGRESO)
         movimiento = self.crear_movimiento(usuario, espacio, categoria, "12.00")
         Movimiento.objects.filter(pk=movimiento.pk).update(recibo="recibos/privado.jpg")
-        url_recibo = reverse("finanzas:movimiento_receipt", args=[movimiento.pk])
+        url_recibo = reverse("gastos:movimiento_receipt", args=[movimiento.pk])
 
         self.client.force_login(externo)
         respuesta = self.client.get(url_recibo)
@@ -473,7 +491,7 @@ class AccountsAndSpacesTests(TestCase):
                     save=True,
                 )
                 respuesta = self.client.get(
-                    reverse("finanzas:movimiento_receipt", args=[movimiento.pk])
+                    reverse("gastos:movimiento_receipt", args=[movimiento.pk])
                 )
                 contenido = b"".join(respuesta.streaming_content)
 
@@ -492,7 +510,7 @@ class AccountsAndSpacesTests(TestCase):
 
         self.client.force_login(usuario)
         respuesta = self.client.get(
-            reverse("finanzas:movimiento_receipt", args=[movimiento.pk])
+            reverse("gastos:movimiento_receipt", args=[movimiento.pk])
         )
 
         self.assertRedirects(

@@ -10,10 +10,10 @@ modificar y probar cada una por separado sin perder tu propio trabajo.
 
 | Fase | Qué agrega | Apps/archivos principales |
 |---|---|---|
-| **1** | Estructura del proyecto, modelos de base de datos, `settings.py`, seeds iniciales | `accounts`, `finanzas`, `servicios`, `inversiones` (solo `models.py`/`admin.py`) |
+| **1** | Estructura del proyecto, modelos de base de datos, `settings.py`, seeds iniciales | `accounts`, `finanzas`, `servicios` (datos históricos), `inversiones` |
 | **2** | Login, roles y panel personalizado; ahora incluye registro independiente y Google opcional | `accounts/`, `templates/registration/` |
-| **3** | Registro de ingresos/egresos con foto de recibo (comprimida con Pillow) | `finanzas/forms.py`, `finanzas/views.py`, `templates/finanzas/` |
-| **4** | Servicios básicos con motor de promedios/alertas + Inversiones con ROI | `servicios/`, `inversiones/` (forms, views, urls, templates) |
+| **3** | Módulos separados de Ingresos y Gastos, con foto de comprobante | `finanzas/`, `servicios/views.py`, `templates/finanzas/` |
+| **4** | Inversiones, ventas, gastos operativos y cálculo de ROI | `inversiones/` (forms, views, urls, templates) |
 | **5** | Dashboard con gráficos Chart.js, acceso por Wi-Fi de casa, guía de despliegue | `family_finance/views.py` (`dashboard`), `templates/dashboard.html`, `README_DEPLOY.md` |
 
 ### Fase 1 — Cimientos
@@ -30,30 +30,33 @@ valida la pertenencia al espacio financiero activo para aislar las vistas y cons
 El registro público siempre crea cuentas de tipo Familiar; la cuenta administradora se
 prepara desde el comando interactivo `seed_roles`.
 
-### Fase 3 — Flujo de caja
-CRUD de `Movimiento` con `ModelForm` + `ClearableFileInput` con
+### Fase 3 — Ingresos y Gastos
+Las pantallas de Ingresos y Gastos comparten el modelo `Movimiento`, pero cada
+módulo lista, crea, edita y elimina únicamente su tipo. La categoría se limita
+también en el servidor para impedir registrar un egreso desde Ingresos o viceversa.
+El CRUD usa `ModelForm` + `ClearableFileInput` con
 `capture="environment"` (abre la cámara del celular directo). La compresión
 de imágenes vive en `family_finance/image_utils.py` y se llama desde el
-`save()` del modelo — por eso las fases 4 y 5 no tuvieron que reimplementarla.
+`save()` del modelo. Los registros antiguos de Servicios básicos se conservan en
+la base de datos, pero ya no participan en el flujo actual ni en el dashboard.
 
-### Fase 4 — Servicios e Inversiones
-Dos apps independientes, mismo patrón de siempre (`forms.py` + `views.py`
-con CBVs + `urls.py` con `app_name`). La vista de inversiones usa
-"nested forms": el detalle de un lote (`inversion_detail.html`) tiene dos
-formularios (`GastoOperativoForm`, `VentaForm`) que postean a sus propias
-URLs y vuelven al mismo detalle.
+### Fase 4 — Inversiones
+La app de inversiones usa `forms.py` + `views.py` con CBVs + `urls.py`. El
+detalle de un lote (`inversion_detail.html`) tiene dos formularios anidados
+(`GastoOperativoForm`, `VentaForm`) que postean a sus propias URLs y vuelven
+al mismo detalle.
 
 ### Fase 5 — Dashboard y salida a producción
 `dashboard()` en `family_finance/views.py` reemplaza la pantalla temporal de
-la Fase 2: agrega los datos reales de los 3 módulos anteriores y los sirve
-como JSON embebido para que Chart.js (vía CDN) dibuje las barras, la dona y
-las líneas. `README_DEPLOY.md` cubre Wi-Fi local, Render, Neon/Supabase y
+la Fase 2: agrega los datos reales de los módulos financieros y los sirve como
+JSON embebido para que Chart.js (vía CDN) dibuje las barras y la dona.
+`README_DEPLOY.md` cubre Wi-Fi local, Render, Neon/Supabase y
 Cloudinary — son solo variables de entorno, el código ya está listo.
 
 ### Cuentas personales y espacios grupales
-Cada cuenta nueva recibe un espacio personal privado. Los movimientos, servicios
-básicos e inversiones pertenecen al espacio seleccionado, por lo que un usuario no
-ve las finanzas de otra persona. Los grupos comparten sus propios datos entre miembros
+Cada cuenta nueva recibe un espacio personal privado. Los movimientos e inversiones
+pertenecen al espacio seleccionado, por lo que un usuario no ve las finanzas de otra
+persona. Los grupos comparten sus propios datos entre miembros
 que se unen con un código de invitación. El administrador puede desactivar cuentas;
 la operación conserva su historial financiero. El acceso con Google es opcional y
 requiere las credenciales OAuth del despliegue (ver `README_DEPLOY.md`).

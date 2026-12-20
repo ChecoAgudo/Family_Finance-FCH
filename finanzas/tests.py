@@ -21,6 +21,98 @@ def crear_docx():
     return contenido.getvalue()
 
 
+class MovimientoModuleSeparationTests(TestCase):
+    def setUp(self):
+        self.usuario = Usuario.objects.create_user(username="separacion-user", password="test-pass")
+        self.espacio = self.usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
+        self.categoria_ingreso = Categoria.objects.create(
+            nombre="Ingreso de prueba",
+            tipo=Categoria.Tipo.INGRESO,
+        )
+        self.categoria_egreso = Categoria.objects.create(
+            nombre="Gasto de prueba",
+            tipo=Categoria.Tipo.EGRESO,
+        )
+        self.client.force_login(self.usuario)
+
+    def crear_movimiento(self, categoria, monto):
+        return Movimiento.objects.create(
+            categoria=categoria,
+            usuario=self.usuario,
+            espacio=self.espacio,
+            monto=Decimal(monto),
+            fecha=date.today(),
+        )
+
+    def test_income_and_expense_pages_show_only_their_own_movements(self):
+        ingreso = self.crear_movimiento(self.categoria_ingreso, "25.00")
+        egreso = self.crear_movimiento(self.categoria_egreso, "10.00")
+
+        respuesta_ingresos = self.client.get(reverse("finanzas:movimiento_list"))
+        respuesta_gastos = self.client.get(reverse("gastos:movimiento_list"))
+
+        self.assertEqual(
+            [movimiento.pk for movimiento in respuesta_ingresos.context["movimientos"]],
+            [ingreso.pk],
+        )
+        self.assertEqual(
+            [movimiento.pk for movimiento in respuesta_gastos.context["movimientos"]],
+            [egreso.pk],
+        )
+        self.assertContains(respuesta_ingresos, "Ingresos")
+        self.assertContains(respuesta_gastos, "Gastos")
+        self.assertContains(respuesta_ingresos, "metric-positive")
+        self.assertContains(respuesta_gastos, "metric-negative")
+
+    def test_create_routes_reject_categories_from_the_other_type(self):
+        fecha = date.today().isoformat()
+        datos = {
+            "monto": "15.00",
+            "descripcion": "Prueba de tipo",
+            "fecha": fecha,
+        }
+
+        respuesta_ingreso_invalido = self.client.post(
+            reverse("finanzas:movimiento_create"),
+            {**datos, "categoria": self.categoria_egreso.pk},
+        )
+        self.assertEqual(respuesta_ingreso_invalido.status_code, 200)
+        self.assertFalse(Movimiento.objects.exists())
+
+        respuesta_ingreso = self.client.post(
+            reverse("finanzas:movimiento_create"),
+            {**datos, "categoria": self.categoria_ingreso.pk},
+        )
+        self.assertRedirects(respuesta_ingreso, reverse("finanzas:movimiento_list"))
+
+        respuesta_gasto = self.client.post(
+            reverse("gastos:movimiento_create"),
+            {**datos, "categoria": self.categoria_egreso.pk},
+        )
+        self.assertRedirects(respuesta_gasto, reverse("gastos:movimiento_list"))
+        self.assertEqual(
+            list(Movimiento.objects.order_by("tipo").values_list("tipo", flat=True)),
+            [Categoria.Tipo.EGRESO, Categoria.Tipo.INGRESO],
+        )
+
+    def test_update_delete_and_receipt_routes_cannot_cross_movement_types(self):
+        ingreso = self.crear_movimiento(self.categoria_ingreso, "25.00")
+        egreso = self.crear_movimiento(self.categoria_egreso, "10.00")
+
+        urls_ajenas = (
+            reverse("finanzas:movimiento_update", args=[egreso.pk]),
+            reverse("finanzas:movimiento_delete", args=[egreso.pk]),
+            reverse("finanzas:movimiento_receipt", args=[egreso.pk]),
+            reverse("gastos:movimiento_update", args=[ingreso.pk]),
+            reverse("gastos:movimiento_delete", args=[ingreso.pk]),
+            reverse("gastos:movimiento_receipt", args=[ingreso.pk]),
+        )
+
+        for url in urls_ajenas:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+
 class MovimientoComprobanteTests(TestCase):
     def setUp(self):
         self.usuario = Usuario.objects.create_user(username="caja-user", password="test-pass")
@@ -33,7 +125,7 @@ class MovimientoComprobanteTests(TestCase):
 
     def crear_movimiento(self, archivo, monto="12.30"):
         respuesta = self.client.post(
-            reverse("finanzas:movimiento_create"),
+            reverse("gastos:movimiento_create"),
             {
                 "categoria": self.categoria.pk,
                 "monto": monto,
@@ -66,7 +158,7 @@ class MovimientoComprobanteTests(TestCase):
                     )
 
                     respuesta = self.client.get(
-                        reverse("finanzas:movimiento_receipt", args=[movimiento.pk])
+                        reverse("gastos:movimiento_receipt", args=[movimiento.pk])
                     )
 
                     self.assertEqual(respuesta.status_code, 200)
@@ -95,7 +187,7 @@ class MovimientoComprobanteTests(TestCase):
 
     def test_rejects_files_that_do_not_match_their_extension(self):
         respuesta = self.client.post(
-            reverse("finanzas:movimiento_create"),
+            reverse("gastos:movimiento_create"),
             {
                 "categoria": self.categoria.pk,
                 "monto": "12.30",

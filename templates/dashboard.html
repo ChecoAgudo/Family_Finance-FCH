@@ -35,8 +35,8 @@
   </section>
 
   <div class="quick-actions" aria-label="Accesos rápidos">
-    <a href="{% url 'finanzas:movimiento_create' %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Registrar movimiento</a>
-    <a href="{% url 'servicios:registro_create' %}" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Registrar servicio</a>
+    <a href="{% url 'finanzas:movimiento_create' %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Registrar ingreso</a>
+    <a href="{% url 'gastos:movimiento_create' %}" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Registrar gasto</a>
     <a href="{% url 'inversiones:inversion_create' %}" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Nuevo lote</a>
   </div>
 
@@ -53,11 +53,6 @@
     </article>
   </section>
 
-  <section class="chart-card" style="margin-top: 18px;">
-    <h2>Servicios básicos</h2>
-    <p>Evolución de los últimos 6 meses · Bs.</p>
-    <div class="chart-wrap"><canvas id="chartServicios"></canvas></div>
-  </section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -101,28 +96,5 @@
     },
   });
 
-  const dataServ = {{ chart_servicios|safe }};
-  new Chart(document.getElementById('chartServicios'), {
-    type: 'line',
-    data: {
-      labels: dataServ.labels,
-      datasets: dataServ.series.map((s) => ({
-        label: s.etiqueta,
-        data: s.datos,
-        borderColor: s.color,
-        backgroundColor: s.color,
-        spanGaps: true,
-        tension: 0.3,
-      })),
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'bottom' },
-        tooltip: { callbacks: { label: (context) => `${context.dataset.label}: Bs. ${formatoMonto(context.parsed.y)}` } },
-      },
-    },
-  });
 </script>
 {% endblock %}

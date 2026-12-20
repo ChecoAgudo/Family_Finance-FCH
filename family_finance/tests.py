@@ -9,10 +9,9 @@ from django.urls import reverse
 from accounts.models import EspacioFinanciero, Usuario
 from finanzas.models import Categoria, Movimiento
 from family_finance.views import dashboard
-from servicios.models import RegistroServicio, TipoServicio
 
 
-class DashboardServiciosTests(TestCase):
+class DashboardFinanceChartsTests(TestCase):
     def setUp(self):
         self.usuario = Usuario.objects.create_user(username="familiar", password="test-pass")
         self.espacio = self.usuario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.PERSONAL)
@@ -24,64 +23,31 @@ class DashboardServiciosTests(TestCase):
         with patch("family_finance.views.render", side_effect=lambda _request, _template, context: context):
             return dashboard(request)
 
-    def obtener_series(self):
-        return json.loads(self.obtener_contexto()["chart_servicios"])["series"]
-
     @patch("family_finance.views.timezone.localdate", return_value=date(2026, 12, 12))
-    def test_chart_uses_monthly_expense_movements_when_no_service_record_exists(self, _localdate):
-        luz = Categoria.objects.create(nombre="Luz", tipo=Categoria.Tipo.EGRESO)
-        internet = Categoria.objects.create(nombre="Internet", tipo=Categoria.Tipo.EGRESO)
+    def test_dashboard_monthly_income_and_expenses_use_their_own_movements(self, _localdate):
+        ingreso = Categoria.objects.create(nombre="Sueldo", tipo=Categoria.Tipo.INGRESO)
+        egreso = Categoria.objects.create(nombre="Luz", tipo=Categoria.Tipo.EGRESO)
         Movimiento.objects.create(
-            categoria=luz,
+            categoria=ingreso,
             usuario=self.usuario,
-            espacio=self.espacio,
-            monto=Decimal("50.00"),
-            fecha=date(2026, 11, 5),
-        )
-        Movimiento.objects.create(
-            categoria=luz,
-            usuario=self.usuario,
-            espacio=self.espacio,
-            monto=Decimal("25.00"),
-            fecha=date(2026, 11, 20),
-        )
-        Movimiento.objects.create(
-            categoria=internet,
-            usuario=self.usuario,
-            espacio=self.espacio,
-            monto=Decimal("80.00"),
-            fecha=date(2026, 10, 10),
-        )
-
-        series = self.obtener_series()
-        por_tipo = {item["etiqueta"]: item["datos"] for item in series}
-
-        self.assertEqual(por_tipo["Luz"][4], 75.0)
-        self.assertEqual(por_tipo["Internet"][3], 80.0)
-        self.assertIsNone(por_tipo["Agua"][4])
-
-    @patch("family_finance.views.timezone.localdate", return_value=date(2026, 12, 12))
-    def test_monthly_service_record_takes_precedence_over_expense_movements(self, _localdate):
-        luz = Categoria.objects.create(nombre="Luz", tipo=Categoria.Tipo.EGRESO)
-        RegistroServicio.objects.create(
-            tipo=TipoServicio.LUZ,
             espacio=self.espacio,
             monto=Decimal("100.00"),
-            mes=11,
-            anio=2026,
-        )
-        Movimiento.objects.create(
-            categoria=luz,
-            usuario=self.usuario,
-            espacio=self.espacio,
-            monto=Decimal("50.00"),
             fecha=date(2026, 11, 5),
         )
+        Movimiento.objects.create(
+            categoria=egreso,
+            usuario=self.usuario,
+            espacio=self.espacio,
+            monto=Decimal("40.00"),
+            fecha=date(2026, 11, 10),
+        )
 
-        series = self.obtener_series()
-        luz_serie = next(item for item in series if item["etiqueta"] == "Luz")
+        contexto = self.obtener_contexto()
+        chart = json.loads(contexto["chart_ingresos_egresos"])
 
-        self.assertEqual(luz_serie["datos"][4], 100.0)
+        self.assertEqual(chart["ingresos"][4], 100.0)
+        self.assertEqual(chart["egresos"][4], 40.0)
+        self.assertNotIn("chart_servicios", contexto)
 
     def test_dashboard_charts_use_the_expense_palette(self):
         colores_esperados = {
@@ -104,16 +70,10 @@ class DashboardServiciosTests(TestCase):
             )
 
         contexto = self.obtener_contexto()
-        series_servicios = json.loads(contexto["chart_servicios"])["series"]
         gastos_por_categoria = json.loads(contexto["chart_gastos_categoria"])
         colores_gastos = dict(zip(gastos_por_categoria["labels"], gastos_por_categoria["colores"]))
-        colores_servicios = {item["etiqueta"]: item["color"] for item in series_servicios}
 
         self.assertEqual(colores_gastos, colores_esperados)
-        self.assertEqual(
-            {nombre: colores_servicios[nombre] for nombre in ("Agua", "Gas", "Internet", "Luz")},
-            {nombre: colores_esperados[nombre] for nombre in ("Agua", "Gas", "Internet", "Luz")},
-        )
 
     def test_dashboard_formats_currency_with_two_decimal_places(self):
         ingreso = Categoria.objects.create(nombre="Ingreso prueba", tipo=Categoria.Tipo.INGRESO)

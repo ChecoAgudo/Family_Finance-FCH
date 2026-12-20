@@ -4,13 +4,13 @@
 <div class="page">
   <section class="surface delete-card">
     <div class="eyebrow">Confirmar acción</div>
-    <h1 style="margin: 0 0 12px; color: #16478d; font-size: 24px;">Eliminar movimiento</h1>
-    <p>Esta acción eliminará definitivamente el movimiento "{{ object.categoria.nombre }}" de Bs. {{ object.monto|floatformat:2 }} del {{ object.fecha|date:"d M Y" }}. La información no se podrá recuperar.</p>
+    <h1 style="margin: 0 0 12px; color: #16478d; font-size: 24px;">Eliminar {{ etiqueta_movimiento }}</h1>
+    <p>Esta acción eliminará definitivamente el {{ etiqueta_movimiento }} "{{ object.categoria.nombre }}" de Bs. {{ object.monto|floatformat:2 }} del {{ object.fecha|date:"d M Y" }}. La información no se podrá recuperar.</p>
     <p>¿Estás seguro de que deseas continuar?</p>
     <form method="post" class="form-actions">
       {% csrf_token %}
       <button type="submit" class="button-danger"><span class="action-icon action-icon--delete" aria-hidden="true"></span>Sí, eliminar</button>
-      <a href="{% url 'finanzas:movimiento_list' %}" class="button-secondary">Cancelar</a>
+      <a href="{% url movimiento_urls.list %}" class="button-secondary">Cancelar</a>
     </form>
   </section>
 </div>

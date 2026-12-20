@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% load widget_tweaks %}
-{% block title %}{% if object %}Editar movimiento{% else %}Nuevo movimiento{% endif %} | Finanzas Hogar{% endblock %}
+{% block title %}{% if object %}Editar {{ etiqueta_movimiento }}{% else %}Nuevo {{ etiqueta_movimiento }}{% endif %} | Finanzas Hogar{% endblock %}
 {% block content %}
 <div class="page">
   <header class="page-header">
     <div>
-      <div class="eyebrow">Caja familiar</div>
-      <h1>{% if object %}Editar movimiento{% else %}Registrar movimiento{% endif %}</h1>
-      <p>{% if object %}Corrige los datos del movimiento{% else %}Ingresa los datos del movimiento{% endif %}</p>
+      <div class="eyebrow">{{ titulo_modulo }} familiares</div>
+      <h1>{% if object %}Editar {{ etiqueta_movimiento }}{% else %}Registrar {{ etiqueta_movimiento }}{% endif %}</h1>
+      <p>{% if object %}Corrige los datos del {{ etiqueta_movimiento }}{% else %}Ingresa los datos del {{ etiqueta_movimiento }}{% endif %}</p>
     </div>
   </header>
   <form method="post" enctype="multipart/form-data" class="form-card">
@@ -21,15 +21,15 @@
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field|add_class:"form-control" }}
           {% if object and field.name == "recibo" and object.recibo %}
-            <p><a class="text-link text-link--receipt" href="{% url 'finanzas:movimiento_receipt' object.pk %}" target="_blank" rel="noopener"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante actual</a></p>
+            <p><a class="text-link text-link--receipt" href="{% url movimiento_urls.receipt object.pk %}" target="_blank" rel="noopener"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante actual</a></p>
           {% endif %}
           {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
         </div>
       {% endfor %}
     </div>
     <div class="form-actions">
-      <button type="submit" class="button">{% if object %}Guardar cambios{% else %}Guardar movimiento{% endif %}</button>
-      <a href="{% url 'finanzas:movimiento_list' %}" class="button-secondary">Cancelar</a>
+      <button type="submit" class="button">{% if object %}Guardar cambios{% else %}Guardar {{ etiqueta_movimiento }}{% endif %}</button>
+      <a href="{% url movimiento_urls.list %}" class="button-secondary">Cancelar</a>
     </div>
   </form>
 </div>

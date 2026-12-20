@@ -16,11 +16,44 @@ from accounts.space_utils import espacio_actual
 from family_finance.storage import private_media_url
 
 from .forms import MovimientoForm
-from .models import DOCUMENT_RECEIPT_EXTENSIONS, ActividadMovimiento, Movimiento
+from .models import Categoria, DOCUMENT_RECEIPT_EXTENSIONS, ActividadMovimiento, Movimiento
 
 
-class MovimientoListView(LoginRequiredMixin, ListView):
-    """Historial de movimientos y actividad reciente del espacio activo."""
+class MovimientoTipoMixin:
+    tipo_movimiento = Categoria.Tipo.INGRESO
+    namespace_movimiento = "finanzas"
+    etiqueta_movimiento = "ingreso"
+
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            espacio=espacio_actual(self.request),
+            tipo=self.tipo_movimiento,
+        )
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        if "categoria" in form.fields:
+            form.fields["categoria"].queryset = Categoria.objects.filter(
+                tipo=self.tipo_movimiento
+            )
+        return form
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["tipo_movimiento"] = self.tipo_movimiento
+        ctx["etiqueta_movimiento"] = self.etiqueta_movimiento
+        ctx["titulo_modulo"] = (
+            "Ingresos" if self.tipo_movimiento == Categoria.Tipo.INGRESO else "Gastos"
+        )
+        ctx["movimiento_urls"] = {
+            nombre: f"{self.namespace_movimiento}:movimiento_{nombre}"
+            for nombre in ("list", "create", "update", "delete", "receipt")
+        }
+        return ctx
+
+
+class MovimientoListView(MovimientoTipoMixin, LoginRequiredMixin, ListView):
+    """Historial del tipo de movimiento y actividad del espacio activo."""
 
     model = Movimiento
     template_name = "finanzas/movimiento_list.html"
@@ -28,27 +61,18 @@ class MovimientoListView(LoginRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        qs = super().get_queryset().filter(espacio=espacio_actual(self.request)).select_related(
-            "categoria",
-            "usuario",
-        )
-        tipo = self.request.GET.get("tipo")
-        if tipo in ("INGRESO", "EGRESO"):
-            qs = qs.filter(tipo=tipo)
-        return qs
+        return super().get_queryset().select_related("categoria", "usuario")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx["saldo_familiar"] = Movimiento.saldo_familiar(espacio_actual(self.request))
-        ctx["filtro_tipo"] = self.request.GET.get("tipo", "")
-        ctx["actividad_movimientos"] = ActividadMovimiento.objects.filter(
-            espacio=espacio_actual(self.request)
-        )[:10]
+        espacio = espacio_actual(self.request)
+        ctx["saldo_familiar"] = Movimiento.saldo_familiar(espacio)
+        ctx["actividad_movimientos"] = ActividadMovimiento.objects.filter(espacio=espacio)[:10]
         return ctx
 
 
-class MovimientoCreateView(LoginRequiredMixin, CreateView):
-    """Cualquier usuario logueado (Admin o Familiar) puede registrar movimientos."""
+class MovimientoCreateView(MovimientoTipoMixin, LoginRequiredMixin, CreateView):
+    """Registra movimientos del tipo asignado a cada módulo."""
 
     model = Movimiento
     form_class = MovimientoForm
@@ -58,20 +82,20 @@ class MovimientoCreateView(LoginRequiredMixin, CreateView):
     def form_valid(self, form):
         form.instance.usuario = self.request.user
         form.instance.espacio = espacio_actual(self.request)
-        messages.success(self.request, "Movimiento registrado correctamente.")
+        messages.success(
+            self.request,
+            f"{self.etiqueta_movimiento.capitalize()} registrado correctamente.",
+        )
         return super().form_valid(form)
 
 
-class MovimientoUpdateView(LoginRequiredMixin, UpdateView):
-    """Un miembro puede editar movimientos del espacio financiero activo."""
+class MovimientoUpdateView(MovimientoTipoMixin, LoginRequiredMixin, UpdateView):
+    """Un miembro puede editar movimientos del tipo y espacio activos."""
 
     model = Movimiento
     form_class = MovimientoForm
     template_name = "finanzas/movimiento_form.html"
     success_url = reverse_lazy("finanzas:movimiento_list")
-
-    def get_queryset(self):
-        return super().get_queryset().filter(espacio=espacio_actual(self.request))
 
     def form_valid(self, form):
         cambios = False
@@ -98,16 +122,22 @@ class MovimientoUpdateView(LoginRequiredMixin, UpdateView):
                 actor=self.request.user.username,
                 detalle=_detalle_movimiento(self.object),
             )
-        messages.success(self.request, "Movimiento actualizado correctamente.")
+        messages.success(
+            self.request,
+            f"{self.etiqueta_movimiento.capitalize()} actualizado correctamente.",
+        )
         return HttpResponseRedirect(self.get_success_url())
 
 
-class MovimientoReceiptView(LoginRequiredMixin, View):
-    """Entrega recibos solo a miembros del espacio financiero activo."""
+class MovimientoReceiptView(MovimientoTipoMixin, LoginRequiredMixin, View):
+    """Entrega comprobantes del tipo asignado solo a miembros del espacio activo."""
 
     def get(self, request, pk):
         movimiento = get_object_or_404(
-            Movimiento.objects.filter(espacio=espacio_actual(request)),
+            Movimiento.objects.filter(
+                espacio=espacio_actual(request),
+                tipo=self.tipo_movimiento,
+            ),
             pk=pk,
         )
         if not movimiento.recibo:
@@ -136,15 +166,12 @@ class MovimientoReceiptView(LoginRequiredMixin, View):
         return response
 
 
-class MovimientoDeleteView(LoginRequiredMixin, DeleteView):
-    """Cualquier miembro puede eliminar movimientos del espacio activo."""
+class MovimientoDeleteView(MovimientoTipoMixin, LoginRequiredMixin, DeleteView):
+    """Un miembro puede eliminar movimientos del tipo y espacio activos."""
 
     model = Movimiento
     template_name = "finanzas/movimiento_confirm_delete.html"
     success_url = reverse_lazy("finanzas:movimiento_list")
-
-    def get_queryset(self):
-        return super().get_queryset().filter(espacio=espacio_actual(self.request))
 
     def form_valid(self, form):
         with transaction.atomic():
@@ -155,7 +182,7 @@ class MovimientoDeleteView(LoginRequiredMixin, DeleteView):
                 detalle=_detalle_movimiento(self.object),
             )
             response = super().form_valid(form)
-        messages.success(self.request, "Movimiento eliminado.")
+        messages.success(self.request, f"{self.etiqueta_movimiento.capitalize()} eliminado.")
         return response
 
 

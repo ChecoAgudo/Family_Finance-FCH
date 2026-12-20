@@ -2,9 +2,12 @@ from django.urls import path
 
 from . import views
 
-app_name = "servicios"
+app_name = "gastos"
 
 urlpatterns = [
-    path("", views.RegistroServicioListView.as_view(), name="registro_list"),
-    path("nuevo/", views.RegistroServicioCreateView.as_view(), name="registro_create"),
+    path("", views.GastoListView.as_view(), name="movimiento_list"),
+    path("nuevo/", views.GastoCreateView.as_view(), name="movimiento_create"),
+    path("<int:pk>/recibo/", views.GastoReceiptView.as_view(), name="movimiento_receipt"),
+    path("<int:pk>/editar/", views.GastoUpdateView.as_view(), name="movimiento_update"),
+    path("<int:pk>/eliminar/", views.GastoDeleteView.as_view(), name="movimiento_delete"),
 ]
