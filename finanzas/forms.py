@@ -1,10 +1,8 @@
 import zipfile
-from datetime import date
 from pathlib import PurePosixPath
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 
 from .models import Categoria, DOCUMENT_RECEIPT_EXTENSIONS, IMAGE_RECEIPT_EXTENSIONS, Movimiento
@@ -74,64 +72,42 @@ class MovimientoForm(forms.ModelForm):
 class MovimientoFiltroForm(forms.Form):
     PERIODOS = (
         ("total", "Todo el tiempo"),
-        ("anual", "Anual"),
-        ("mensual", "Mensual"),
         ("semanal", "Semanal"),
+        ("mensual", "Mensual"),
+        ("anual", "Anual"),
+        ("personalizado", "Rango personalizado"),
     )
-    MESES = [
-        ("", "Selecciona un mes"),
-        (1, "Enero"),
-        (2, "Febrero"),
-        (3, "Marzo"),
-        (4, "Abril"),
-        (5, "Mayo"),
-        (6, "Junio"),
-        (7, "Julio"),
-        (8, "Agosto"),
-        (9, "Septiembre"),
-        (10, "Octubre"),
-        (11, "Noviembre"),
-        (12, "Diciembre"),
-    ]
 
     categoria = forms.ModelChoiceField(
         queryset=Categoria.objects.none(),
         required=False,
         widget=forms.HiddenInput,
     )
-    periodo = forms.ChoiceField(choices=PERIODOS, label="Periodo", required=False)
-    anio = forms.IntegerField(
-        label="Año",
+    periodo = forms.ChoiceField(
+        choices=PERIODOS,
         required=False,
-        min_value=1,
-        max_value=9999,
-        widget=forms.NumberInput(attrs={"min": 1, "max": 9999}),
+        widget=forms.HiddenInput,
     )
-    mes = forms.TypedChoiceField(
-        choices=MESES,
-        label="Mes",
+    desde = forms.DateField(
+        label="Desde",
         required=False,
-        coerce=int,
-        empty_value=None,
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}),
     )
-    semana = forms.IntegerField(
-        label="Semana ISO",
+    hasta = forms.DateField(
+        label="Hasta",
         required=False,
-        min_value=1,
-        max_value=53,
-        widget=forms.NumberInput(attrs={"min": 1, "max": 53}),
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}),
     )
 
     def __init__(self, *args, tipo_movimiento, **kwargs):
-        hoy = timezone.localdate()
-        initial = {
-            "periodo": "total",
-            "anio": hoy.year,
-            "mes": hoy.month,
-            "semana": hoy.isocalendar().week,
-        }
-        initial.update(kwargs.pop("initial", {}))
-        kwargs["initial"] = initial
+        if args and args[0] is not None:
+            data = args[0].copy()
+            if data.get("periodo", "total") != "personalizado":
+                data.pop("desde", None)
+                data.pop("hasta", None)
+            args = (data, *args[1:])
         super().__init__(*args, **kwargs)
         self.fields["categoria"].queryset = Categoria.objects.filter(tipo=tipo_movimiento)
 
@@ -140,19 +116,14 @@ class MovimientoFiltroForm(forms.Form):
         periodo = cleaned_data.get("periodo") or "total"
         cleaned_data["periodo"] = periodo
 
-        if periodo in {"anual", "mensual", "semanal"} and not cleaned_data.get("anio"):
-            self.add_error("anio", "Selecciona un año para aplicar este periodo.")
-        if periodo == "mensual" and not cleaned_data.get("mes"):
-            self.add_error("mes", "Selecciona un mes para aplicar el filtro mensual.")
-        if periodo == "semanal" and not cleaned_data.get("semana"):
-            self.add_error("semana", "Indica una semana ISO entre 1 y 53.")
-        if periodo == "semanal" and cleaned_data.get("anio") and cleaned_data.get("semana"):
-            try:
-                date.fromisocalendar(cleaned_data["anio"], cleaned_data["semana"], 1)
-            except (OverflowError, ValueError):
-                self.add_error(
-                    "semana",
-                    f"El año {cleaned_data['anio']} no tiene esa semana ISO.",
-                )
+        if periodo == "personalizado":
+            desde = cleaned_data.get("desde")
+            hasta = cleaned_data.get("hasta")
+            if not desde:
+                self.add_error("desde", "Indica la fecha de inicio.")
+            if not hasta:
+                self.add_error("hasta", "Indica la fecha de fin.")
+            if desde and hasta and desde > hasta:
+                self.add_error("hasta", "La fecha de fin debe ser posterior al inicio.")
 
         return cleaned_data

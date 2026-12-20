@@ -1,4 +1,5 @@
 import mimetypes
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import PurePosixPath
 
@@ -11,6 +12,7 @@ from django.db.models import Sum
 from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
+from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
@@ -70,6 +72,25 @@ class MovimientoListView(MovimientoTipoMixin, LoginRequiredMixin, ListView):
             )
         return self._filtro_form
 
+    def get_rango_periodo(self, filtros):
+        periodo = filtros["periodo"]
+        hoy = timezone.localdate()
+        if periodo == "semanal":
+            desde = hoy - timedelta(days=hoy.isoweekday() - 1)
+            return desde, desde + timedelta(days=6)
+        if periodo == "mensual":
+            desde = hoy.replace(day=1)
+            if desde.month == 12:
+                siguiente_mes = desde.replace(year=desde.year + 1, month=1)
+            else:
+                siguiente_mes = desde.replace(month=desde.month + 1)
+            return desde, siguiente_mes - timedelta(days=1)
+        if periodo == "anual":
+            return hoy.replace(month=1, day=1), hoy.replace(month=12, day=31)
+        if periodo == "personalizado":
+            return filtros["desde"], filtros["hasta"]
+        return None, None
+
     def get_queryset(self):
         qs = super().get_queryset().select_related("categoria", "usuario")
         form = self.get_filtro_form()
@@ -83,14 +104,9 @@ class MovimientoListView(MovimientoTipoMixin, LoginRequiredMixin, ListView):
         if categoria:
             qs = qs.filter(categoria=categoria)
 
-        periodo = filtros["periodo"]
-        anio = filtros["anio"]
-        if periodo == "anual":
-            qs = qs.filter(fecha__year=anio)
-        elif periodo == "mensual":
-            qs = qs.filter(fecha__year=anio, fecha__month=filtros["mes"])
-        elif periodo == "semanal":
-            qs = qs.filter(anio=anio, semana_iso=filtros["semana"])
+        desde, hasta = self.get_rango_periodo(filtros)
+        if desde and hasta:
+            qs = qs.filter(fecha__gte=desde, fecha__lte=hasta)
 
         return qs
 
@@ -108,9 +124,8 @@ class MovimientoListView(MovimientoTipoMixin, LoginRequiredMixin, ListView):
             categoria_seleccionada = form.cleaned_data["categoria"]
 
         parametros.pop("categoria", None)
-        for campo in ("periodo", "anio", "mes", "semana"):
-            if campo not in parametros and form.initial.get(campo) is not None:
-                parametros[campo] = str(form.initial[campo])
+        if "periodo" not in parametros:
+            parametros["periodo"] = "total"
         filtros_categoria.append(
             {
                 "etiqueta": "Todas",
@@ -131,22 +146,45 @@ class MovimientoListView(MovimientoTipoMixin, LoginRequiredMixin, ListView):
 
         parametros_formulario = self.request.GET.copy()
         parametros_formulario.pop("page", None)
-        filtro_periodo = "Filtro no válido" if filtro_invalido else "Todo el tiempo"
+        periodo_activo = "invalido" if filtro_invalido else "total"
+        desde_periodo = hasta_periodo = None
         if form.is_valid():
             datos = form.cleaned_data
-            if datos["periodo"] == "anual":
-                filtro_periodo = f"Año {datos['anio']}"
-            elif datos["periodo"] == "mensual":
-                etiqueta_mes = dict(form.fields["mes"].choices)[datos["mes"]]
-                filtro_periodo = f"{etiqueta_mes} {datos['anio']}"
-            elif datos["periodo"] == "semanal":
-                filtro_periodo = f"Semana {datos['semana']}, {datos['anio']}"
+            periodo_activo = datos["periodo"] or "total"
+            desde_periodo, hasta_periodo = self.get_rango_periodo(datos)
+        filtro_periodo = (
+            "Filtro no válido"
+            if filtro_invalido
+            else {
+                "total": "Todo el tiempo",
+                "semanal": "Esta semana",
+                "mensual": "Este mes",
+                "anual": "Este año",
+                "personalizado": "Rango personalizado",
+            }.get(periodo_activo, "Todo el tiempo")
+        )
+        accesos_periodo = [
+            {"valor": "semanal", "etiqueta": "Esta Semana"},
+            {"valor": "mensual", "etiqueta": "Este Mes"},
+            {"valor": "anual", "etiqueta": "Este Año"},
+        ]
+        for acceso in accesos_periodo:
+            acceso["seleccionado"] = periodo_activo == acceso["valor"]
 
         ctx["actividad_movimientos"] = ActividadMovimiento.objects.filter(espacio=espacio)[:10]
         ctx["filtro_form"] = form
         ctx["filtros_categoria"] = filtros_categoria
         ctx["categoria_seleccionada"] = categoria_seleccionada
         ctx["filtro_periodo"] = filtro_periodo
+        ctx["periodo_activo"] = periodo_activo
+        ctx["periodo_desde"] = desde_periodo
+        ctx["periodo_hasta"] = hasta_periodo
+        ctx["periodo_dias"] = (
+            (hasta_periodo - desde_periodo).days + 1
+            if desde_periodo and hasta_periodo
+            else None
+        )
+        ctx["accesos_periodo"] = accesos_periodo
         ctx["filtro_querystring"] = parametros_formulario.urlencode()
         ctx["filtro_invalido"] = filtro_invalido
         ctx["total_movimientos"] = None

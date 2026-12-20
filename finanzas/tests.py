@@ -3,6 +3,7 @@ import tempfile
 import zipfile
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -67,6 +68,9 @@ class MovimientoModuleSeparationTests(TestCase):
         self.assertContains(respuesta_gastos, "total-expense")
         self.assertContains(respuesta_ingresos, "metric-positive")
         self.assertContains(respuesta_gastos, "metric-negative")
+        self.assertContains(respuesta_ingresos, "period-filter--income")
+        self.assertContains(respuesta_gastos, "period-filter--expense")
+        self.assertContains(respuesta_ingresos, "Esta Semana")
 
     def test_create_routes_reject_categories_from_the_other_type(self):
         fecha = date.today().isoformat()
@@ -116,7 +120,8 @@ class MovimientoModuleSeparationTests(TestCase):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 404)
 
-    def test_category_and_period_filters_also_limit_the_total(self):
+    @patch("finanzas.views.timezone.localdate", return_value=date(2026, 3, 11))
+    def test_category_and_period_filters_also_limit_the_total(self, _localdate):
         otra_categoria = Categoria.objects.create(
             nombre="Otro ingreso",
             tipo=Categoria.Tipo.INGRESO,
@@ -126,14 +131,14 @@ class MovimientoModuleSeparationTests(TestCase):
             tipo=Categoria.Tipo.EGRESO,
         )
         movimientos = (
-            (self.categoria_ingreso, "10.00", date(2026, 3, 2)),
-            (self.categoria_ingreso, "5.00", date(2026, 3, 8)),
-            (self.categoria_ingreso, "2.00", date(2026, 3, 9)),
+            (self.categoria_ingreso, "10.00", date(2026, 3, 9)),
+            (self.categoria_ingreso, "5.00", date(2026, 3, 15)),
+            (self.categoria_ingreso, "2.00", date(2026, 3, 10)),
             (self.categoria_ingreso, "20.00", date(2026, 4, 2)),
             (self.categoria_ingreso, "30.00", date(2025, 3, 2)),
-            (otra_categoria, "7.00", date(2026, 3, 2)),
-            (self.categoria_egreso, "100.00", date(2026, 3, 2)),
-            (otro_gasto, "25.00", date(2026, 3, 2)),
+            (otra_categoria, "7.00", date(2026, 3, 10)),
+            (self.categoria_egreso, "100.00", date(2026, 3, 10)),
+            (otro_gasto, "25.00", date(2026, 3, 10)),
         )
         for categoria, monto, fecha in movimientos:
             Movimiento.objects.create(
@@ -152,13 +157,11 @@ class MovimientoModuleSeparationTests(TestCase):
         self.assertEqual(respuesta_categoria.context["total_movimientos"], Decimal("67.00"))
 
         filtros = (
-            ({"categoria": self.categoria_ingreso.pk, "periodo": "anual", "anio": 2026}, "37.00"),
+            ({"categoria": self.categoria_ingreso.pk, "periodo": "anual"}, "37.00"),
             (
                 {
                     "categoria": self.categoria_ingreso.pk,
                     "periodo": "mensual",
-                    "anio": 2026,
-                    "mes": 3,
                 },
                 "17.00",
             ),
@@ -166,10 +169,17 @@ class MovimientoModuleSeparationTests(TestCase):
                 {
                     "categoria": self.categoria_ingreso.pk,
                     "periodo": "semanal",
-                    "anio": 2026,
-                    "semana": 10,
                 },
-                "15.00",
+                "17.00",
+            ),
+            (
+                {
+                    "categoria": self.categoria_ingreso.pk,
+                    "periodo": "personalizado",
+                    "desde": "2026-03-09",
+                    "hasta": "2026-03-10",
+                },
+                "12.00",
             ),
         )
         for parametros, total_esperado in filtros:
@@ -186,12 +196,29 @@ class MovimientoModuleSeparationTests(TestCase):
                     )
                 )
 
+        respuesta_rango = self.client.get(
+            url,
+            {
+                "categoria": self.categoria_ingreso.pk,
+                "periodo": "personalizado",
+                "desde": "2026-03-09",
+                "hasta": "2026-03-10",
+            },
+        )
+        url_categoria = next(
+            filtro["url"]
+            for filtro in respuesta_rango.context["filtros_categoria"]
+            if filtro["etiqueta"] == otra_categoria.nombre
+        )
+        self.assertIn("periodo=personalizado", url_categoria)
+        self.assertIn("desde=2026-03-09", url_categoria)
+        self.assertIn("hasta=2026-03-10", url_categoria)
+
         respuesta_gastos = self.client.get(
             reverse("gastos:movimiento_list"),
             {
                 "categoria": self.categoria_egreso.pk,
                 "periodo": "anual",
-                "anio": 2026,
             },
         )
         self.assertEqual(respuesta_gastos.context["total_movimientos"], Decimal("100.00"))
@@ -202,19 +229,24 @@ class MovimientoModuleSeparationTests(TestCase):
 
         respuesta = self.client.get(
             reverse("finanzas:movimiento_list"),
-            {"periodo": "mensual", "anio": "2026", "mes": "99"},
+            {
+                "periodo": "personalizado",
+                "desde": "2026-03-10",
+                "hasta": "2026-03-09",
+            },
         )
 
         self.assertIsNone(respuesta.context["total_movimientos"])
         self.assertEqual(len(respuesta.context["movimientos"]), 0)
-        self.assertContains(respuesta, "Selecciona un mes")
+        self.assertContains(respuesta, "posterior al inicio")
+        self.assertContains(respuesta, "No se pudo aplicar el filtro")
 
-        respuesta_semana = self.client.get(
+        respuesta_incompleta = self.client.get(
             reverse("finanzas:movimiento_list"),
-            {"periodo": "semanal", "anio": "2025", "semana": "53"},
+            {"periodo": "personalizado", "desde": "2026-03-09"},
         )
-        self.assertIsNone(respuesta_semana.context["total_movimientos"])
-        self.assertContains(respuesta_semana, "no tiene esa semana ISO")
+        self.assertIsNone(respuesta_incompleta.context["total_movimientos"])
+        self.assertContains(respuesta_incompleta, "Indica la fecha de fin")
 
     def test_requested_categories_are_available_in_the_correct_create_forms(self):
         ingresos = (

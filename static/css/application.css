@@ -288,12 +288,42 @@ html[data-sidebar-collapsed="true"] .logout-link { justify-content: center; padd
 .filter-pill { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; color: #65748a; background: #fff; font-size: 13px; font-weight: 600; text-decoration: none; }
 .filter-pill.is-selected { border-color: var(--blue); color: #fff; background: var(--blue); }
 .movement-filters { display: grid; gap: 12px; margin-bottom: 15px; }
-.movement-filter-form { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.movement-filter-fields, .movement-filter-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-.movement-filter-field { display: grid; gap: 5px; }
-.movement-filter-field label { color: var(--muted); font-size: 11px; font-weight: 650; }
-.movement-filter-control { min-width: 125px; min-height: 38px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; }
-.movement-filter-field:nth-child(1) .movement-filter-control { min-width: 155px; }
+.period-filter-panel { display: grid; gap: 17px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.period-filter-heading { display: flex; align-items: center; gap: 9px; color: var(--ink); }
+.period-filter-heading svg { width: 20px; height: 20px; color: var(--blue); }
+.period-filter-heading h2 { margin: 0; font-size: 16px; font-weight: 750; }
+.period-filter-panel svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.period-filter-layout { display: grid; grid-template-columns: minmax(200px, .7fr) minmax(0, 1.6fr); gap: 24px; }
+.period-shortcuts, .period-custom-range { min-width: 0; }
+.period-shortcuts h3, .period-custom-range h3 { margin: 0 0 10px; color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .45px; text-transform: uppercase; }
+.period-shortcut-list { display: grid; gap: 8px; }
+.period-shortcut { display: flex; min-height: 39px; align-items: center; gap: 9px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 650; text-align: left; }
+.period-shortcut svg { width: 16px; height: 16px; color: var(--muted); }
+.period-shortcut:hover { border-color: var(--period-accent); }
+.period-filter--income { --period-accent: var(--green); --period-accent-soft: #e9faf3; }
+.period-filter--expense { --period-accent: var(--red); --period-accent-soft: #fff0f0; }
+.period-filter--income .period-filter-heading svg,
+.period-filter--income .period-shortcut.is-selected,
+.period-filter--income .period-shortcut.is-selected svg { color: var(--green); }
+.period-filter--expense .period-filter-heading svg,
+.period-filter--expense .period-shortcut.is-selected,
+.period-filter--expense .period-shortcut.is-selected svg { color: var(--red); }
+.period-shortcut.is-selected { border-color: var(--period-accent); background: var(--period-accent-soft); }
+.period-custom-controls { display: grid; grid-template-columns: minmax(110px, 1fr) 20px minmax(110px, 1fr) auto auto; align-items: end; gap: 9px; }
+.period-date-field { display: grid; min-width: 0; gap: 5px; }
+.period-date-field label { color: var(--muted); font-size: 11px; font-weight: 650; }
+.period-date-input { width: 100%; min-width: 0; min-height: 39px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; font-size: 12px; }
+.period-range-arrow { width: 18px; height: 18px; align-self: center; margin-top: 18px; color: var(--muted); }
+.period-apply-button, .period-clear-button { display: inline-flex; min-height: 39px; align-items: center; justify-content: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--period-accent); border-radius: 8px; cursor: pointer; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.period-apply-button { color: #fff; background: var(--period-accent); }
+.period-clear-button { color: var(--period-accent); background: var(--surface); }
+.period-apply-button svg, .period-clear-button svg { width: 15px; height: 15px; }
+.period-clear-button:hover { background: var(--period-accent-soft); }
+.period-filter-status { display: flex; min-height: 38px; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 8px; color: var(--muted); background: var(--canvas); font-size: 12px; font-weight: 600; }
+.period-filter-status svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--period-accent); }
+.period-filter-status.is-error { color: var(--red); background: #fff0f0; }
+.period-filter--income .period-filter-status:not(.is-error) svg { color: var(--green); }
+.period-filter--expense .period-filter-status:not(.is-error) svg { color: var(--red); }
 .movement-list { overflow: hidden; padding: 0; }
 .movement-header, .movement-row { display: grid; grid-template-columns: 102px minmax(100px, .8fr) minmax(150px, 1.4fr) minmax(110px, 1fr) 125px minmax(110px, auto); align-items: center; gap: 13px; }
 .movement-header { padding: 13px 20px; color: #748197; background: #f6f8fc; font-size: 10px; font-weight: 750; letter-spacing: .55px; text-transform: uppercase; }
@@ -465,7 +495,6 @@ html[data-theme="dark"] .form-card h1 { color: #91c8ff; }
 html[data-theme="dark"] .nav-link.is-active { color: #e9f2ff; background: #1b3c70; }
 html[data-theme="dark"] .button-secondary,
 html[data-theme="dark"] .filter-pill { border-color: var(--line); color: var(--ink); background: var(--surface); }
-html[data-theme="dark"] .movement-filter-form { border-color: var(--line); background: var(--surface); }
 html[data-theme="dark"] .account-state-button--deactivate { border-color: #71343d; color: #ff9aa1; background: #351f2a; }
 html[data-theme="dark"] .account-state-button--deactivate:hover { background: #49252d; }
 html[data-theme="dark"] .button-secondary:hover,
@@ -528,6 +557,13 @@ html[data-theme="light"] .login-register { color: var(--muted); }
   .movement-date { font-size: 11px; }
   .movement-amount { grid-column: 2; grid-row: 1; align-self: start; padding-top: 1px; }
   .movement-actions { grid-column: 2; grid-row: 2; flex-direction: row; align-self: end; }
+  .period-filter-layout { grid-template-columns: 1fr; gap: 18px; }
+  .period-shortcut-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .period-shortcut { justify-content: center; padding-inline: 7px; font-size: 11px; }
+  .period-custom-controls { grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); }
+  .period-apply-button, .period-clear-button { grid-column: span 1; }
+  .period-apply-button { grid-column: 1 / 2; }
+  .period-clear-button { grid-column: 3 / 4; }
 }
 @media (max-width: 760px) {
   .sidebar { width: min(250px, 48vw); padding: 54px 12px 14px; overflow-y: auto; }
@@ -573,6 +609,15 @@ html[data-theme="light"] .login-register { color: var(--muted); }
   .surface, .chart-card { padding: 16px; }
   .balance-banner { padding: 15px; }
   .balance-banner .metric-value { font-size: 22px; }
+  .period-filter-panel { padding: 15px; }
+  .period-shortcut-list { grid-template-columns: 1fr; }
+  .period-shortcut { justify-content: flex-start; }
+  .period-custom-controls { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 7px; }
+  .period-date-input { padding-inline: 6px; font-size: 11px; }
+  .period-apply-button, .period-clear-button { padding-inline: 7px; font-size: 10px; }
+  .period-custom-controls { grid-template-columns: 1fr; }
+  .period-range-arrow { display: none; }
+  .period-apply-button, .period-clear-button { grid-column: 1; }
   .detail-grid { gap: 8px; }
   .detail-stat { padding: 11px; }
   .detail-stat strong { font-size: 14px; }
