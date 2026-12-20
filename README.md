@@ -34,6 +34,10 @@ prepara desde el comando interactivo `seed_roles`.
 Las pantallas de Ingresos y Gastos comparten el modelo `Movimiento`, pero cada
 módulo lista, crea, edita y elimina únicamente su tipo. La categoría se limita
 también en el servidor para impedir registrar un egreso desde Ingresos o viceversa.
+Cada listado permite combinar filtros por categoría y por periodo (total, año,
+mes o semana ISO); el importe del encabezado corresponde a esos filtros.
+Las categorías adicionales se instalan mediante una migración de datos y también
+se incluyen en `seed_categorias`.
 El CRUD usa `ModelForm` + `ClearableFileInput` con
 `capture="environment"` (abre la cámara del celular directo). La compresión
 de imágenes vive en `family_finance/image_utils.py` y se llama desde el

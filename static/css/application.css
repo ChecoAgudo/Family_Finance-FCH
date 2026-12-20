@@ -281,10 +281,19 @@ html[data-sidebar-collapsed="true"] .logout-link { justify-content: center; padd
 .balance-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 17px; padding: 19px 22px; border-radius: 16px; color: #fff; background: linear-gradient(120deg, #1455bd, #0d8bc8); }
 .balance-banner .metric-label { color: #d7eaff; }
 .balance-banner .metric-value { margin-top: 4px; color: white; font-size: 26px; }
+.balance-banner .total-income { color: #86efac; }
+.balance-banner .total-expense { color: #fca5a5; }
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
 .filter-pills { display: flex; flex-wrap: wrap; gap: 7px; }
 .filter-pill { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; color: #65748a; background: #fff; font-size: 13px; font-weight: 600; text-decoration: none; }
 .filter-pill.is-selected { border-color: var(--blue); color: #fff; background: var(--blue); }
+.movement-filters { display: grid; gap: 12px; margin-bottom: 15px; }
+.movement-filter-form { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.movement-filter-fields, .movement-filter-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.movement-filter-field { display: grid; gap: 5px; }
+.movement-filter-field label { color: var(--muted); font-size: 11px; font-weight: 650; }
+.movement-filter-control { min-width: 125px; min-height: 38px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; }
+.movement-filter-field:nth-child(1) .movement-filter-control { min-width: 155px; }
 .movement-list { overflow: hidden; padding: 0; }
 .movement-header, .movement-row { display: grid; grid-template-columns: 102px minmax(100px, .8fr) minmax(150px, 1.4fr) minmax(110px, 1fr) 125px minmax(110px, auto); align-items: center; gap: 13px; }
 .movement-header { padding: 13px 20px; color: #748197; background: #f6f8fc; font-size: 10px; font-weight: 750; letter-spacing: .55px; text-transform: uppercase; }
@@ -456,6 +465,7 @@ html[data-theme="dark"] .form-card h1 { color: #91c8ff; }
 html[data-theme="dark"] .nav-link.is-active { color: #e9f2ff; background: #1b3c70; }
 html[data-theme="dark"] .button-secondary,
 html[data-theme="dark"] .filter-pill { border-color: var(--line); color: var(--ink); background: var(--surface); }
+html[data-theme="dark"] .movement-filter-form { border-color: var(--line); background: var(--surface); }
 html[data-theme="dark"] .account-state-button--deactivate { border-color: #71343d; color: #ff9aa1; background: #351f2a; }
 html[data-theme="dark"] .account-state-button--deactivate:hover { background: #49252d; }
 html[data-theme="dark"] .button-secondary:hover,

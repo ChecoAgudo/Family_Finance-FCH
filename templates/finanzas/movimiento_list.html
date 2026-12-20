@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load widget_tweaks %}
 {% block title %}{{ titulo_modulo }} | Finanzas Hogar{% endblock %}
 {% block content %}
 <div class="page">
@@ -13,10 +14,43 @@
 
   <section class="balance-banner">
     <div>
-      <div class="metric-label">Saldo disponible familiar</div>
-      <div class="metric-value {% if saldo_familiar < 0 %}metric-negative{% endif %}">Bs. {{ saldo_familiar|floatformat:2 }}</div>
+      <div class="metric-label">{{ titulo_modulo }} totales{% if categoria_seleccionada %} · {{ categoria_seleccionada.nombre }}{% endif %}</div>
+      <div class="metric-value {% if tipo_movimiento == 'INGRESO' %}total-income{% else %}total-expense{% endif %}">
+        {% if filtro_invalido %}—{% else %}Bs. {{ total_movimientos|floatformat:2 }}{% endif %}
+      </div>
+      <div class="metric-note">Periodo: {{ filtro_periodo }}</div>
     </div>
     <span aria-hidden="true" style="font-size: 30px; opacity: .8;">↗</span>
+  </section>
+
+  <section class="movement-filters" aria-label="Filtros de {{ titulo_modulo|lower }}">
+    <nav class="filter-pills" aria-label="Filtrar por categoría">
+      {% for filtro in filtros_categoria %}
+        <a href="{{ filtro.url }}" class="filter-pill{% if filtro.seleccionado %} is-selected{% endif %}"{% if filtro.seleccionado %} aria-current="page"{% endif %}>{{ filtro.etiqueta }}</a>
+      {% endfor %}
+    </nav>
+    {% if filtro_form.categoria.errors %}
+      <p class="field-error" role="alert">{{ filtro_form.categoria.errors.0 }}</p>
+    {% endif %}
+
+    <form method="get" class="movement-filter-form">
+      {{ filtro_form.categoria }}
+      <div class="movement-filter-fields">
+        {% for field in filtro_form %}
+          {% if field.name != "categoria" %}
+            <div class="movement-filter-field">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field|add_class:"movement-filter-control" }}
+              {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <div class="movement-filter-actions">
+        <button type="submit" class="button-secondary">Aplicar periodo</button>
+        <a href="?" class="text-link">Limpiar filtros</a>
+      </div>
+    </form>
   </section>
 
   {% if actividad_movimientos %}
@@ -75,10 +109,10 @@
   {% if is_paginated %}
     <nav class="pagination" aria-label="Paginación">
       {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}">← Anterior</a>
+        <a href="?{% if filtro_querystring %}{{ filtro_querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">← Anterior</a>
       {% endif %}
       {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}">Siguiente →</a>
+        <a href="?{% if filtro_querystring %}{{ filtro_querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Siguiente →</a>
       {% endif %}
     </nav>
   {% endif %}

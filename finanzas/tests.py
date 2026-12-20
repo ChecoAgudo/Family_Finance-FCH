@@ -59,8 +59,12 @@ class MovimientoModuleSeparationTests(TestCase):
             [movimiento.pk for movimiento in respuesta_gastos.context["movimientos"]],
             [egreso.pk],
         )
+        self.assertEqual(respuesta_ingresos.context["total_movimientos"], Decimal("25.00"))
+        self.assertEqual(respuesta_gastos.context["total_movimientos"], Decimal("10.00"))
         self.assertContains(respuesta_ingresos, "Ingresos")
         self.assertContains(respuesta_gastos, "Gastos")
+        self.assertContains(respuesta_ingresos, "total-income")
+        self.assertContains(respuesta_gastos, "total-expense")
         self.assertContains(respuesta_ingresos, "metric-positive")
         self.assertContains(respuesta_gastos, "metric-negative")
 
@@ -111,6 +115,137 @@ class MovimientoModuleSeparationTests(TestCase):
         for url in urls_ajenas:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_category_and_period_filters_also_limit_the_total(self):
+        otra_categoria = Categoria.objects.create(
+            nombre="Otro ingreso",
+            tipo=Categoria.Tipo.INGRESO,
+        )
+        otro_gasto = Categoria.objects.create(
+            nombre="Otro gasto",
+            tipo=Categoria.Tipo.EGRESO,
+        )
+        movimientos = (
+            (self.categoria_ingreso, "10.00", date(2026, 3, 2)),
+            (self.categoria_ingreso, "5.00", date(2026, 3, 8)),
+            (self.categoria_ingreso, "2.00", date(2026, 3, 9)),
+            (self.categoria_ingreso, "20.00", date(2026, 4, 2)),
+            (self.categoria_ingreso, "30.00", date(2025, 3, 2)),
+            (otra_categoria, "7.00", date(2026, 3, 2)),
+            (self.categoria_egreso, "100.00", date(2026, 3, 2)),
+            (otro_gasto, "25.00", date(2026, 3, 2)),
+        )
+        for categoria, monto, fecha in movimientos:
+            Movimiento.objects.create(
+                categoria=categoria,
+                usuario=self.usuario,
+                espacio=self.espacio,
+                monto=Decimal(monto),
+                fecha=fecha,
+            )
+
+        url = reverse("finanzas:movimiento_list")
+        respuesta_categoria = self.client.get(
+            url,
+            {"categoria": self.categoria_ingreso.pk},
+        )
+        self.assertEqual(respuesta_categoria.context["total_movimientos"], Decimal("67.00"))
+
+        filtros = (
+            ({"categoria": self.categoria_ingreso.pk, "periodo": "anual", "anio": 2026}, "37.00"),
+            (
+                {
+                    "categoria": self.categoria_ingreso.pk,
+                    "periodo": "mensual",
+                    "anio": 2026,
+                    "mes": 3,
+                },
+                "17.00",
+            ),
+            (
+                {
+                    "categoria": self.categoria_ingreso.pk,
+                    "periodo": "semanal",
+                    "anio": 2026,
+                    "semana": 10,
+                },
+                "15.00",
+            ),
+        )
+        for parametros, total_esperado in filtros:
+            with self.subTest(parametros=parametros):
+                respuesta = self.client.get(url, parametros)
+                self.assertEqual(
+                    respuesta.context["total_movimientos"],
+                    Decimal(total_esperado),
+                )
+                self.assertTrue(
+                    all(
+                        movimiento.categoria_id == self.categoria_ingreso.pk
+                        for movimiento in respuesta.context["movimientos"]
+                    )
+                )
+
+        respuesta_gastos = self.client.get(
+            reverse("gastos:movimiento_list"),
+            {
+                "categoria": self.categoria_egreso.pk,
+                "periodo": "anual",
+                "anio": 2026,
+            },
+        )
+        self.assertEqual(respuesta_gastos.context["total_movimientos"], Decimal("100.00"))
+        self.assertEqual(len(respuesta_gastos.context["movimientos"]), 1)
+
+    def test_invalid_filters_show_errors_without_presenting_an_unfiltered_total(self):
+        self.crear_movimiento(self.categoria_ingreso, "25.00")
+
+        respuesta = self.client.get(
+            reverse("finanzas:movimiento_list"),
+            {"periodo": "mensual", "anio": "2026", "mes": "99"},
+        )
+
+        self.assertIsNone(respuesta.context["total_movimientos"])
+        self.assertEqual(len(respuesta.context["movimientos"]), 0)
+        self.assertContains(respuesta, "Selecciona un mes")
+
+        respuesta_semana = self.client.get(
+            reverse("finanzas:movimiento_list"),
+            {"periodo": "semanal", "anio": "2025", "semana": "53"},
+        )
+        self.assertIsNone(respuesta_semana.context["total_movimientos"])
+        self.assertContains(respuesta_semana, "no tiene esa semana ISO")
+
+    def test_requested_categories_are_available_in_the_correct_create_forms(self):
+        ingresos = (
+            "Ganancias de Ventas Colegio",
+            "Devolución de Dinero Prestado",
+            "Devolución de Saldo de Gastos",
+        )
+        gastos = (
+            "Préstamo",
+            "Construcción",
+            "Electrodoméstico",
+            "Capital",
+            "Alquiler",
+            "Educación",
+            "Viáticos/Viaje",
+            "Inmuebles/Muebles",
+            "Impuestos",
+            "Depósito",
+        )
+
+        for url_name, categorias, tipo in (
+            ("finanzas:movimiento_create", ingresos, Categoria.Tipo.INGRESO),
+            ("gastos:movimiento_create", gastos, Categoria.Tipo.EGRESO),
+        ):
+            respuesta = self.client.get(reverse(url_name))
+            self.assertEqual(respuesta.status_code, 200)
+            for nombre in categorias:
+                with self.subTest(nombre=nombre):
+                    categoria = Categoria.objects.get(nombre=nombre)
+                    self.assertEqual(categoria.tipo, tipo)
+                    self.assertContains(respuesta, nombre)
 
 
 class MovimientoComprobanteTests(TestCase):
