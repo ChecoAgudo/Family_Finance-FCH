@@ -273,6 +273,12 @@ html[data-sidebar-collapsed="true"] .logout-link { justify-content: center; padd
 .chart-card { min-width: 0; padding: 21px 22px; }
 .chart-card h2, .section-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.25px; }
 .chart-card p, .section-heading p { margin: 5px 0 0; color: #8b98aa; font-size: 12px; }
+.chart-card--wide { grid-column: 1 / -1; }
+.chart-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.dashboard-chart-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dashboard-chart-filter label { color: var(--muted); font-size: 12px; font-weight: 650; }
+.dashboard-chart-filter select { min-height: 38px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
+.dashboard-chart-filter .button-secondary { min-height: 38px; padding: 7px 12px; }
 .chart-wrap { position: relative; height: 280px; margin-top: 18px; }
 .chart-wrap canvas { max-width: 100%; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
@@ -495,6 +501,7 @@ html[data-theme="dark"] .form-card h1 { color: #91c8ff; }
 html[data-theme="dark"] .nav-link.is-active { color: #e9f2ff; background: #1b3c70; }
 html[data-theme="dark"] .button-secondary,
 html[data-theme="dark"] .filter-pill { border-color: var(--line); color: var(--ink); background: var(--surface); }
+html[data-theme="dark"] .dashboard-chart-filter select { border-color: var(--line); color: var(--ink); background: #0d1e3b; }
 html[data-theme="dark"] .account-state-button--deactivate { border-color: #71343d; color: #ff9aa1; background: #351f2a; }
 html[data-theme="dark"] .account-state-button--deactivate:hover { background: #49252d; }
 html[data-theme="dark"] .button-secondary:hover,
@@ -590,6 +597,8 @@ html[data-theme="light"] .login-register { color: var(--muted); }
   .page-header p { font-size: 13px; }
   .page-header .button { min-height: 39px; padding-inline: 12px; font-size: 12px; }
   .dashboard-charts, .detail-forms { grid-template-columns: 1fr; }
+  .chart-card--wide { grid-column: auto; }
+  .chart-card-heading { flex-wrap: wrap; }
   .admin-tools-grid, .family-links { grid-template-columns: 1fr; }
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .investment-list { grid-template-columns: 1fr; }

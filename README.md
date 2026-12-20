@@ -55,7 +55,10 @@ al mismo detalle.
 ### Fase 5 — Dashboard y salida a producción
 `dashboard()` en `family_finance/views.py` reemplaza la pantalla temporal de
 la Fase 2: agrega los datos reales de los módulos financieros y los sirve como
-JSON embebido para que Chart.js (vía CDN) dibuje las barras y la dona.
+JSON embebido para que Chart.js (vía CDN) dibuje el comparativo mensual, las
+distribuciones de Ingresos y Gastos por categoría, y la evolución mensual de
+cada categoría durante los últimos seis meses. Esta última permite seleccionar
+el tipo de movimiento y respeta el espacio financiero activo.
 `README_DEPLOY.md` cubre Wi-Fi local, Render, Neon/Supabase y
 Cloudinary — son solo variables de entorno, el código ya está listo.
 

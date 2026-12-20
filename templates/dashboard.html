@@ -51,6 +51,29 @@
       <p>Distribución de tus egresos</p>
       <div class="chart-wrap"><canvas id="chartGastosCategoria"></canvas></div>
     </article>
+    <article class="chart-card">
+      <h2>Ingresos por categoría</h2>
+      <p>Distribución de tus ingresos</p>
+      <div class="chart-wrap"><canvas id="chartIngresosCategoria"></canvas></div>
+    </article>
+    <article class="chart-card chart-card--wide">
+      <div class="chart-card-heading">
+        <div>
+          <h2>Evolución por categoría</h2>
+          <p>Últimos 6 meses · Bs.</p>
+        </div>
+        <form method="get" class="dashboard-chart-filter">
+          <label for="evolucion-tipo">Mostrar</label>
+          <select id="evolucion-tipo" name="evolucion_tipo">
+            {% for valor, etiqueta in tipos_evolucion_dashboard %}
+              <option value="{{ valor }}" {% if tipo_evolucion_dashboard == valor %}selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="button-secondary">Filtrar</button>
+        </form>
+      </div>
+      <div class="chart-wrap"><canvas id="chartEvolucionCategoria"></canvas></div>
+    </article>
   </section>
 
 </div>
@@ -92,6 +115,56 @@
       plugins: {
         legend: { position: 'bottom' },
         tooltip: { callbacks: { label: (context) => `${context.label}: Bs. ${formatoMonto(context.parsed)}` } },
+      },
+    },
+  });
+
+  const dataIngresosCategoria = {{ chart_ingresos_categoria|safe }};
+  new Chart(document.getElementById('chartIngresosCategoria'), {
+    type: 'doughnut',
+    data: {
+      labels: dataIngresosCategoria.labels,
+      datasets: [{ data: dataIngresosCategoria.datos, backgroundColor: dataIngresosCategoria.colores, borderWidth: 0 }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: (context) => `${context.label}: Bs. ${formatoMonto(context.parsed)}` } },
+      },
+    },
+  });
+
+  const dataEvolucionCategoria = {{ chart_evolucion_categoria|safe }};
+  new Chart(document.getElementById('chartEvolucionCategoria'), {
+    type: 'line',
+    data: {
+      labels: dataEvolucionCategoria.labels,
+      datasets: dataEvolucionCategoria.datasets.map((dataset) => ({
+        label: dataset.label,
+        data: dataset.data,
+        borderColor: dataset.color,
+        backgroundColor: dataset.color,
+        pointBackgroundColor: dataset.color,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        borderWidth: 2.5,
+        tension: 0.35,
+        fill: false,
+      })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: (context) => `${context.dataset.label}: Bs. ${formatoMonto(context.parsed.y)}` } },
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { callback: (valor) => `Bs. ${formatoMonto(valor)}` } },
       },
     },
   });

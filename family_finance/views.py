@@ -1,5 +1,7 @@
 import json
-from calendar import month_abbr
+from calendar import month_abbr, monthrange
+from datetime import date
+from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
@@ -25,6 +27,28 @@ COLORES_EGRESOS_DASHBOARD = {
     "Transporte": "#A78BFA",
 }
 
+COLORES_INGRESOS_DASHBOARD = {
+    "Sueldo": "#8B5CF6",
+    "Ingreso Extra": "#FACC15",
+    "Ganancia de Ventas Online": "#06B6D4",
+    "Ganancias de Ventas Colegio": "#F97316",
+    "Devolución de Dinero Prestado": "#EC4899",
+    "Devolución de Saldo de Gastos": "#3B82F6",
+}
+
+PALETA_CATEGORIAS_DASHBOARD = (
+    "#14B8A6",
+    "#A855F7",
+    "#F59E0B",
+    "#06B6D4",
+    "#EC4899",
+    "#84CC16",
+    "#6366F1",
+    "#FB7185",
+    "#0EA5E9",
+    "#D946EF",
+)
+
 
 def _ultimos_n_meses(n=6):
     """Devuelve [(año, mes), ...] de los últimos n meses, terminando en el actual."""
@@ -40,10 +64,24 @@ def _ultimos_n_meses(n=6):
     return list(reversed(meses))
 
 
+def _color_categoria_dashboard(tipo, nombre, color):
+    colores_tipo = (
+        COLORES_INGRESOS_DASHBOARD
+        if tipo == Categoria.Tipo.INGRESO
+        else COLORES_EGRESOS_DASHBOARD
+    )
+    if nombre in colores_tipo:
+        return colores_tipo[nombre]
+    if color and color.upper() != "#4F46E5":
+        return color
+    indice = sum((posicion + 1) * ord(caracter) for posicion, caracter in enumerate(nombre))
+    return PALETA_CATEGORIAS_DASHBOARD[indice % len(PALETA_CATEGORIAS_DASHBOARD)]
+
+
 @login_required
 def dashboard(request):
     """
-    Panel de control principal (Fase 5): tarjetas resumen + 3 gráficos
+    Panel de control principal (Fase 5): tarjetas resumen y gráficos financieros
     Chart.js, todos calculados a partir de los datos reales ya guardados
     por los módulos de las fases 3 y 4.
     """
@@ -88,12 +126,79 @@ def dashboard(request):
         for y, m in meses
     ]
 
+    ingresos_por_categoria = (
+        Movimiento.objects.filter(espacio=espacio, tipo=Categoria.Tipo.INGRESO)
+        .values("categoria__nombre", "categoria__color")
+        .annotate(total=Sum("monto"))
+        .order_by("-total", "categoria__nombre")
+    )
     gastos_por_categoria = (
         Movimiento.objects.filter(espacio=espacio, tipo=Categoria.Tipo.EGRESO)
         .values("categoria__nombre", "categoria__color")
         .annotate(total=Sum("monto"))
-        .order_by("-total")
+        .order_by("-total", "categoria__nombre")
     )
+
+    tipo_evolucion = request.GET.get("evolucion_tipo", Categoria.Tipo.EGRESO)
+    if tipo_evolucion not in Categoria.Tipo.values:
+        tipo_evolucion = Categoria.Tipo.EGRESO
+
+    inicio_periodo = date(meses[0][0], meses[0][1], 1)
+    fin_periodo = date(hoy.year, hoy.month, monthrange(hoy.year, hoy.month)[1])
+    indice_mes = {mes: indice for indice, mes in enumerate(meses)}
+    series_por_categoria = {}
+    movimientos_evolucion = (
+        Movimiento.objects.filter(
+            espacio=espacio,
+            tipo=tipo_evolucion,
+            fecha__gte=inicio_periodo,
+            fecha__lte=fin_periodo,
+        )
+        .values(
+            "categoria_id",
+            "categoria__nombre",
+            "categoria__color",
+            "fecha__year",
+            "fecha__month",
+        )
+        .annotate(total=Sum("monto"))
+        .order_by("categoria__nombre", "fecha__year", "fecha__month")
+    )
+    for movimiento in movimientos_evolucion:
+        categoria_id = movimiento["categoria_id"]
+        serie = series_por_categoria.setdefault(
+            categoria_id,
+            {
+                "nombre": movimiento["categoria__nombre"],
+                "color_categoria": movimiento["categoria__color"],
+                "datos": [Decimal("0.00") for _ in meses],
+                "total": Decimal("0.00"),
+            },
+        )
+        total = movimiento["total"]
+        indice = indice_mes[(movimiento["fecha__year"], movimiento["fecha__month"])]
+        serie["datos"][indice] += total
+        serie["total"] += total
+
+    series_evolucion = sorted(
+        series_por_categoria.values(),
+        key=lambda serie: (-serie["total"], serie["nombre"]),
+    )
+    chart_evolucion_categoria = {
+        "labels": etiquetas_meses,
+        "datasets": [
+            {
+                "label": serie["nombre"],
+                "data": [float(total) for total in serie["datos"]],
+                "color": _color_categoria_dashboard(
+                    tipo_evolucion,
+                    serie["nombre"],
+                    serie["color_categoria"],
+                ),
+            }
+            for serie in series_evolucion
+        ],
+    }
 
     contexto = {
         "saldo_familiar": saldo_familiar,
@@ -108,10 +213,34 @@ def dashboard(request):
                 "labels": [g["categoria__nombre"] for g in gastos_por_categoria],
                 "datos": [float(g["total"]) for g in gastos_por_categoria],
                 "colores": [
-                    COLORES_EGRESOS_DASHBOARD.get(g["categoria__nombre"], g["categoria__color"])
+                    _color_categoria_dashboard(
+                        Categoria.Tipo.EGRESO,
+                        g["categoria__nombre"],
+                        g["categoria__color"],
+                    )
                     for g in gastos_por_categoria
                 ],
             }
+        ),
+        "chart_ingresos_categoria": json.dumps(
+            {
+                "labels": [i["categoria__nombre"] for i in ingresos_por_categoria],
+                "datos": [float(i["total"]) for i in ingresos_por_categoria],
+                "colores": [
+                    _color_categoria_dashboard(
+                        Categoria.Tipo.INGRESO,
+                        i["categoria__nombre"],
+                        i["categoria__color"],
+                    )
+                    for i in ingresos_por_categoria
+                ],
+            }
+        ),
+        "chart_evolucion_categoria": json.dumps(chart_evolucion_categoria),
+        "tipo_evolucion_dashboard": tipo_evolucion,
+        "tipos_evolucion_dashboard": (
+            (Categoria.Tipo.INGRESO, "Ingresos"),
+            (Categoria.Tipo.EGRESO, "Gastos"),
         ),
     }
     return render(request, "dashboard.html", contexto)
