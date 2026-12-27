@@ -1,9 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DetailView, ListView
 
+from accounts.mixins import EspacioEditableMixin
+from accounts.notifications import notificar_miembros
 from accounts.space_utils import espacio_actual
 
 from .forms import GastoOperativoForm, InversionForm, VentaForm
@@ -21,7 +24,7 @@ class InversionListView(LoginRequiredMixin, ListView):
         return super().get_queryset().filter(espacio=espacio_actual(self.request))
 
 
-class InversionCreateView(LoginRequiredMixin, CreateView):
+class InversionCreateView(LoginRequiredMixin, EspacioEditableMixin, CreateView):
     """Cualquier miembro puede crear inversiones en el espacio activo."""
 
     model = Inversion
@@ -29,11 +32,20 @@ class InversionCreateView(LoginRequiredMixin, CreateView):
     template_name = "inversiones/inversion_form.html"
     success_url = reverse_lazy("inversiones:inversion_list")
 
+    @transaction.atomic
     def form_valid(self, form):
         form.instance.responsable = self.request.user
-        form.instance.espacio = espacio_actual(self.request)
+        espacio = espacio_actual(self.request)
+        form.instance.espacio = espacio
         messages.success(self.request, "Inversión registrada.")
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        notificar_miembros(
+            espacio,
+            self.request.user,
+            f"{self.request.user.username} creó la inversión {self.object.nombre}.",
+            reverse("inversiones:inversion_detail", args=[self.object.pk]),
+        )
+        return response
 
 
 class InversionDetailView(LoginRequiredMixin, DetailView):
@@ -51,11 +63,12 @@ class InversionDetailView(LoginRequiredMixin, DetailView):
         return ctx
 
 
-class GastoOperativoCreateView(LoginRequiredMixin, CreateView):
+class GastoOperativoCreateView(LoginRequiredMixin, EspacioEditableMixin, CreateView):
     model = GastoOperativo
     form_class = GastoOperativoForm
     http_method_names = ["post"]
 
+    @transaction.atomic
     def form_valid(self, form):
         form.instance.inversion = get_object_or_404(
             Inversion,
@@ -63,7 +76,15 @@ class GastoOperativoCreateView(LoginRequiredMixin, CreateView):
             espacio=espacio_actual(self.request),
         )
         messages.success(self.request, "Gasto operativo agregado.")
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        notificar_miembros(
+            self.object.inversion.espacio,
+            self.request.user,
+            f"{self.request.user.username} agregó el gasto {self.object.concepto} "
+            f"a {self.object.inversion.nombre}.",
+            reverse("inversiones:inversion_detail", args=[self.object.inversion_id]),
+        )
+        return response
 
     def form_invalid(self, form):
         messages.error(self.request, "Revisa los datos del gasto operativo.")
@@ -73,11 +94,12 @@ class GastoOperativoCreateView(LoginRequiredMixin, CreateView):
         return reverse("inversiones:inversion_detail", args=[self.kwargs["inversion_id"]])
 
 
-class VentaCreateView(LoginRequiredMixin, CreateView):
+class VentaCreateView(LoginRequiredMixin, EspacioEditableMixin, CreateView):
     model = Venta
     form_class = VentaForm
     http_method_names = ["post"]
 
+    @transaction.atomic
     def form_valid(self, form):
         form.instance.inversion = get_object_or_404(
             Inversion,
@@ -85,7 +107,15 @@ class VentaCreateView(LoginRequiredMixin, CreateView):
             espacio=espacio_actual(self.request),
         )
         messages.success(self.request, "Venta registrada.")
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        notificar_miembros(
+            self.object.inversion.espacio,
+            self.request.user,
+            f"{self.request.user.username} registró una venta en "
+            f"{self.object.inversion.nombre} por Bs. {self.object.monto}.",
+            reverse("inversiones:inversion_detail", args=[self.object.inversion_id]),
+        )
+        return response
 
     def form_invalid(self, form):
         messages.error(self.request, "Revisa los datos de la venta.")

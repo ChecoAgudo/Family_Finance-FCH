@@ -2,7 +2,15 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 
-from .space_utils import espacio_actual, espacios_de_usuario
+from finanzas.models import ActividadMovimiento
+
+from .models import NotificacionSistema
+from .space_utils import (
+    etiqueta_rol_espacio,
+    espacio_actual,
+    espacios_de_usuario,
+    puede_editar_espacio,
+)
 
 
 def _foto_perfil_url(usuario):
@@ -40,9 +48,21 @@ def espacios_financieros(request):
             "email_smtp_configured": email_smtp_configured,
             "foto_perfil_url": None,
         }
+    espacio = espacio_actual(request)
     return {
         "espacios_financieros": espacios_de_usuario(request.user),
-        "espacio_actual": espacio_actual(request),
+        "espacio_actual": espacio,
+        "rol_espacio_actual": etiqueta_rol_espacio(request, espacio),
+        "puede_editar_espacio": puede_editar_espacio(request),
+        "notificaciones_sistema": NotificacionSistema.objects.filter(usuario=request.user)
+        .select_related("espacio")[:8],
+        "notificaciones_no_leidas": NotificacionSistema.objects.filter(
+            usuario=request.user,
+            leida_en__isnull=True,
+        ).count(),
+        "actividad_reciente_global": ActividadMovimiento.objects.filter(
+            espacio=espacio,
+        )[:5],
         "google_oauth_enabled": settings.GOOGLE_OAUTH_ENABLED,
         "email_smtp_configured": email_smtp_configured,
         "foto_perfil_url": _foto_perfil_url(request.user),

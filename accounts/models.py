@@ -101,6 +101,11 @@ class EspacioFinanciero(models.Model):
 
 
 class MembresiaEspacio(models.Model):
+    class Rol(models.TextChoices):
+        ADMINISTRADOR = "ADMINISTRADOR", "Administrador"
+        MIEMBRO = "MIEMBRO", "Miembro"
+        OBSERVADOR = "OBSERVADOR", "Observador"
+
     espacio = models.ForeignKey(
         EspacioFinanciero,
         on_delete=models.CASCADE,
@@ -112,6 +117,11 @@ class MembresiaEspacio(models.Model):
         related_name="membresias_espacio",
     )
     es_propietario = models.BooleanField(default=False)
+    rol = models.CharField(
+        max_length=14,
+        choices=Rol.choices,
+        default=Rol.OBSERVADOR,
+    )
     unido_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -124,3 +134,28 @@ class MembresiaEspacio(models.Model):
 
     def __str__(self) -> str:
         return f"{self.usuario} · {self.espacio}"
+
+
+class NotificacionSistema(models.Model):
+    usuario = models.ForeignKey(
+        "accounts.Usuario",
+        on_delete=models.CASCADE,
+        related_name="notificaciones_sistema",
+    )
+    espacio = models.ForeignKey(
+        EspacioFinanciero,
+        on_delete=models.CASCADE,
+        related_name="notificaciones_sistema",
+    )
+    mensaje = models.CharField(max_length=255)
+    enlace = models.CharField(max_length=255, blank=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    leida_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-creada_en"]
+        verbose_name = "Notificación del sistema"
+        verbose_name_plural = "Notificaciones del sistema"
+
+    def __str__(self) -> str:
+        return f"{self.usuario} · {self.mensaje}"

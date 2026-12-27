@@ -24,7 +24,9 @@
    la aplicación como base de datos de producción.
 5. En el primer despliegue corre las migraciones (el `build.sh` ya lo hace automáticamente).
    Las migraciones nuevas conservan los registros actuales y los asignan a espacios
-   personales antes de activar la separación por usuario.
+   personales antes de activar la separación por usuario. La migración de roles de
+   espacios conserva los permisos de propietarios y miembros ya existentes; los
+   nuevos integrantes de grupos comienzan como observadores.
 
 **Importante:** definir `DATABASE_URL` cambia a qué base se conecta Django, pero no
 copia automáticamente registros de `db.sqlite3` a Neon. Si ya hay datos que deban
@@ -161,8 +163,11 @@ soportan HTTPS permanentemente.
 
 - Los usuarios pueden registrarse en `/cuentas/registro/`; cada cuenta obtiene un
   espacio personal privado. En **Espacios financieros** se crean grupos y se comparte
-  el código de invitación con quienes deben acceder. Los miembros pueden registrar y
-  corregir movimientos del espacio activo; solo un administrador puede borrarlos.
+  el código de invitación con quienes deben acceder. Al unirse, cada persona recibe
+  el rol **Observador** (solo lectura); el administrador del grupo puede cambiar su
+  rol a **Miembro** (puede registrar, editar y eliminar datos) o **Administrador**
+  (permisos completos y asignación de roles). El icono de notificaciones muestra los
+  avisos de los grupos y la actividad reciente del espacio activo.
 - El administrador de cuentas activa o desactiva usuarios. Desactivar bloquea el
   acceso, pero conserva las finanzas personales y las operaciones creadas en grupos.
 - Para activar Google, crea un cliente OAuth de tipo Web en Google Cloud y configura

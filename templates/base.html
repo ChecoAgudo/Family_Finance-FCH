@@ -21,9 +21,10 @@
   </script>
   <title>{% block title %}Finanzas Familiares{% endblock %}</title>
   <link rel="icon" type="image/png" href="{% static 'images/system-logo.png' %}?v=1">
-  <link rel="stylesheet" href="{% static 'css/application.css' %}?v=dashboard-filter-ajax-4">
+  <link rel="stylesheet" href="{% static 'css/application.css' %}?v=workspace-roles-notifications-1">
   <script src="{% static 'js/theme.js' %}?v=theme-menu-1" defer></script>
   <script src="{% static 'js/sidebar.js' %}?v=sidebar-icons-5" defer></script>
+  <script src="{% static 'js/notifications.js' %}?v=notifications-1" defer></script>
 </head>
 <body>
   {% if user.is_authenticated %}
@@ -45,7 +46,7 @@
           {% endif %}
           <span class="profile-copy">
             <strong>{{ user.get_full_name|default:user.username }}</strong>
-            <small>Rol: {{ user.get_rol_display }}</small>
+            <small>Rol: {{ rol_espacio_actual }}</small>
           </span>
         </div>
 
@@ -108,6 +109,74 @@
     <div class="guest-shell">
   {% endif %}
     <main class="{% if user.is_authenticated %}app-main{% else %}guest-content{% endif %}">
+      {% if user.is_authenticated %}
+        <div class="app-topbar">
+          <span class="tag workspace-role-tag">{{ rol_espacio_actual }}</span>
+          <div class="notification-center">
+            <button
+              type="button"
+              class="notification-toggle"
+              data-notification-toggle
+              aria-controls="notification-panel"
+              aria-expanded="false"
+              aria-label="Notificaciones{% if notificaciones_no_leidas %}: {{ notificaciones_no_leidas }} sin leer{% endif %}"
+              title="Notificaciones"
+            >
+              <span class="notification-icon" aria-hidden="true"></span>
+              {% if notificaciones_no_leidas %}
+                <span class="notification-count" aria-hidden="true">{% if notificaciones_no_leidas > 99 %}99+{% else %}{{ notificaciones_no_leidas }}{% endif %}</span>
+              {% endif %}
+            </button>
+            <section id="notification-panel" class="notification-panel" data-notification-panel hidden aria-label="Notificaciones del espacio">
+              <header class="notification-panel-header">
+                <div><h2>Notificaciones</h2><p>{{ espacio_actual.nombre }}</p></div>
+                <button type="button" class="notification-close" data-notification-close aria-label="Cerrar notificaciones">×</button>
+              </header>
+              <div class="notification-panel-content">
+                <section class="notification-section">
+                  <h3>Avisos del sistema</h3>
+                  {% if notificaciones_sistema %}
+                    <ul class="notification-list">
+                      {% for notificacion in notificaciones_sistema %}
+                        <li class="notification-item{% if not notificacion.leida_en %} is-unread{% endif %}">
+                          <p>{{ notificacion.mensaje }}</p>
+                          <span class="notification-space-name">{{ notificacion.espacio.nombre }}</span>
+                          <time datetime="{{ notificacion.creada_en|date:'c' }}">{{ notificacion.creada_en|date:"d M Y H:i" }}</time>
+                          {% if notificacion.enlace %}<a href="{{ notificacion.enlace }}">Ver detalles</a>{% endif %}
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  {% else %}
+                    <p class="notification-empty">No tienes avisos del sistema.</p>
+                  {% endif %}
+                </section>
+                <section class="notification-section">
+                  <h3>Actividad reciente</h3>
+                  {% if actividad_reciente_global %}
+                    <ul class="notification-list">
+                      {% for actividad in actividad_reciente_global %}
+                        <li class="notification-item">
+                          <p><strong>{{ actividad.actor }}</strong> {{ actividad.get_accion_display|lower }} el movimiento <strong>{{ actividad.detalle }}</strong></p>
+                          <time datetime="{{ actividad.creado_en|date:'c' }}">{{ actividad.creado_en|date:"d M Y H:i" }}</time>
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  {% else %}
+                    <p class="notification-empty">Todavía no hay actividad reciente.</p>
+                  {% endif %}
+                </section>
+              </div>
+              {% if notificaciones_no_leidas %}
+                <form method="post" action="{% url 'accounts:marcar_notificaciones_leidas' %}" class="notification-panel-footer">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="button-secondary">Marcar avisos como leídos</button>
+                </form>
+              {% endif %}
+            </section>
+          </div>
+        </div>
+      {% endif %}
       {% if messages %}
         <div class="message-stack {% if not user.is_authenticated %}guest-messages{% endif %}" role="status">
           {% for message in messages %}

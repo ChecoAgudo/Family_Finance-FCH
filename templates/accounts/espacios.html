@@ -9,16 +9,43 @@
 
   <section class="family-section">
     <div class="section-heading"><div><h2>Tus espacios</h2><p>Elige en el menú lateral cuál consultar o administrar.</p></div></div>
-    <div class="admin-tools-grid">
+    <div class="admin-tools-grid spaces-grid">
       {% for espacio in espacios %}
-        <article class="surface admin-tool-card">
+        <article class="surface admin-tool-card space-card">
           <span class="admin-tool-icon">{% if espacio.tipo == "PERSONAL" %}P{% else %}G{% endif %}</span>
           <h3>{{ espacio.nombre }}</h3>
-          <p>{{ espacio.get_tipo_display }} · {{ espacio.membresias.count }} miembro(s)</p>
+          <p>{{ espacio.get_tipo_display }} · {{ espacio.miembros_ordenados|length }} miembro(s)</p>
           {% if espacio.tipo == "GRUPAL" %}
             <p>Propietario: {{ espacio.propietario.get_full_name|default:espacio.propietario.username }}</p>
             <label for="invite-{{ espacio.pk }}">Código para invitar</label>
             <input id="invite-{{ espacio.pk }}" class="form-control" value="{{ espacio.codigo_invitacion }}" readonly>
+            <section class="space-roster" aria-label="Miembros de {{ espacio.nombre }}">
+              <h4>Miembros del espacio</h4>
+              <div class="space-roster-heading"><span>Usuario / nombre completo</span><span>Rol</span></div>
+              {% for membresia in espacio.miembros_ordenados %}
+                <div class="space-roster-row">
+                  <div class="space-member-identity">
+                    <strong>@{{ membresia.usuario.username }}</strong>
+                    <span>{{ membresia.usuario.get_full_name|default:"Nombre no registrado" }}</span>
+                  </div>
+                  <span class="space-role-badge">{{ membresia.get_rol_display }}</span>
+                  {% if espacio.puede_administrar and membresia.usuario_id != espacio.propietario_id %}
+                    <form method="post" action="{% url 'accounts:cambiar_rol_membresia' espacio.pk membresia.pk %}" class="space-role-form">
+                      {% csrf_token %}
+                      <label class="sr-only" for="member-role-{{ membresia.pk }}">Rol de {{ membresia.usuario.username }}</label>
+                      <select id="member-role-{{ membresia.pk }}" name="rol" class="form-control">
+                        <option value="ADMINISTRADOR" {% if membresia.rol == "ADMINISTRADOR" %}selected{% endif %}>Administrador</option>
+                        <option value="MIEMBRO" {% if membresia.rol == "MIEMBRO" %}selected{% endif %}>Miembro</option>
+                        <option value="OBSERVADOR" {% if membresia.rol == "OBSERVADOR" %}selected{% endif %}>Observador</option>
+                      </select>
+                      <button type="submit" class="button-secondary">Guardar</button>
+                    </form>
+                  {% endif %}
+                </div>
+              {% empty %}
+                <p class="empty-state">Este espacio todavía no tiene miembros.</p>
+              {% endfor %}
+            </section>
           {% endif %}
           {% if espacio.pk == espacio_actual.pk %}<span class="admin-tool-link">Espacio activo</span>{% endif %}
         </article>
@@ -31,7 +58,7 @@
   <section class="detail-forms">
     <article class="surface detail-form">
       <h2>Crear un grupo</h2>
-      <p>Todos los miembros podrán consultar y registrar finanzas en este espacio compartido.</p>
+      <p>Al unirse, cada persona comienza como Observador. El administrador puede asignar los roles del espacio.</p>
       <form method="post" action="{% url 'accounts:crear_espacio' %}" class="form-fields">
         {% csrf_token %}
         {% for field in form_grupo %}
@@ -46,7 +73,7 @@
     </article>
     <article class="surface detail-form">
       <h2>Unirse a un grupo</h2>
-      <p>Pide el código de invitación a un miembro del grupo.</p>
+      <p>Pide el código de invitación. Al unirte entrarás como Observador; el administrador podrá cambiar tu rol.</p>
       <form method="post" action="{% url 'accounts:unirse_espacio' %}" class="form-fields">
         {% csrf_token %}
         {% for field in form_invitacion %}

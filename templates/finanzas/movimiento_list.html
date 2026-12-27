@@ -9,7 +9,9 @@
       <h1>{{ titulo_modulo }}</h1>
       <p>Historial de {{ titulo_modulo|lower }} del espacio activo</p>
     </div>
-    <a href="{% url movimiento_urls.create %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Nuevo {{ etiqueta_movimiento }}</a>
+    {% if puede_editar_espacio %}
+      <a href="{% url movimiento_urls.create %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Nuevo {{ etiqueta_movimiento }}</a>
+    {% endif %}
   </header>
 
   <section class="balance-banner">
@@ -101,24 +103,6 @@
     </section>
   </section>
 
-  {% if actividad_movimientos %}
-    <section class="surface movement-activity" aria-label="Actividad reciente">
-      <div class="section-heading">
-        <div><h2>Actividad reciente</h2><p>Ediciones y eliminaciones en este espacio financiero</p></div>
-      </div>
-      <ul>
-        {% for actividad in actividad_movimientos %}
-          <li>
-            <strong>{{ actividad.actor }}</strong>
-            {{ actividad.get_accion_display|lower }} el movimiento
-            <strong>{{ actividad.detalle }}</strong>
-            <time datetime="{{ actividad.creado_en|date:'c' }}">{{ actividad.creado_en|date:"d M Y H:i" }}</time>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
-  {% endif %}
-
   <section class="surface movement-list" aria-label="{{ titulo_modulo }} registrados">
     <div class="movement-header">
       <span>Fecha</span><span>Categoría</span><span>Descripción</span><span>Miembro</span><span style="text-align:right;">Monto</span><span>Comprobante / Acciones</span>
@@ -133,7 +117,9 @@
           {% if tipo_movimiento == 'INGRESO' %}+{% else %}−{% endif %}Bs. {{ m.monto|floatformat:2 }}
         </span>
         <div class="movement-actions">
-          <a href="{% url movimiento_urls.update m.id %}" class="text-link"><span class="action-icon action-icon--edit" aria-hidden="true"></span>Editar</a>
+          {% if puede_editar_espacio %}
+            <a href="{% url movimiento_urls.update m.id %}" class="text-link"><span class="action-icon action-icon--edit" aria-hidden="true"></span>Editar</a>
+          {% endif %}
           {% if m.recibo %}
             {% if m.recibo_es_imagen %}
               <button type="button" class="text-link text-link--receipt" onclick="document.getElementById('modal-{{ m.id }}').classList.remove('hidden')"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante</button>
@@ -141,7 +127,9 @@
               <a class="text-link text-link--receipt" href="{% url movimiento_urls.receipt m.id %}" target="_blank" rel="noopener"><span class="action-icon action-icon--receipt" aria-hidden="true"></span>Ver comprobante</a>
             {% endif %}
           {% endif %}
-          <a href="{% url movimiento_urls.delete m.id %}" class="text-link text-link--delete"><span class="action-icon action-icon--delete" aria-hidden="true"></span>Eliminar</a>
+          {% if puede_editar_espacio %}
+            <a href="{% url movimiento_urls.delete m.id %}" class="text-link text-link--delete"><span class="action-icon action-icon--delete" aria-hidden="true"></span>Eliminar</a>
+          {% endif %}
         </div>
       </article>
       {% if m.recibo and m.recibo_es_imagen %}

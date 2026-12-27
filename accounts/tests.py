@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
-from .models import EspacioFinanciero, MembresiaEspacio, Usuario
+from .models import EspacioFinanciero, MembresiaEspacio, NotificacionSistema, Usuario
 from finanzas.models import ActividadMovimiento, Categoria, Movimiento
 from inversiones.models import Inversion
 from servicios.models import RegistroServicio, TipoServicio
@@ -60,6 +60,7 @@ class AccountsAndSpacesTests(TestCase):
         self.assertEqual(usuario.rol, Usuario.Rol.FAMILIAR)
         self.assertFalse(usuario.is_staff)
         self.assertFalse(usuario.is_superuser)
+        self.assertContains(self.client.get(reverse("dashboard")), "Personal")
 
     @override_settings(GOOGLE_OAUTH_ENABLED=False)
     def test_login_explains_when_google_oauth_is_not_configured(self):
@@ -211,6 +212,7 @@ class AccountsAndSpacesTests(TestCase):
             espacio=espacio_grupal,
             usuario=propietario,
             es_propietario=True,
+            rol=MembresiaEspacio.Rol.ADMINISTRADOR,
         )
         MembresiaEspacio.objects.create(espacio=espacio_grupal, usuario=miembro)
         categoria = Categoria.objects.create(nombre="Ingreso grupo", tipo=Categoria.Tipo.INGRESO)
@@ -258,6 +260,104 @@ class AccountsAndSpacesTests(TestCase):
 
         self.assertRedirects(response, reverse("accounts:espacios"))
         self.assertTrue(grupo.miembros.filter(pk=miembro.pk).exists())
+        self.assertEqual(
+            grupo.membresias.get(usuario=miembro).rol,
+            MembresiaEspacio.Rol.OBSERVADOR,
+        )
+
+    def test_observer_is_read_only_and_group_admin_can_assign_member_role(self):
+        propietario = self.crear_usuario("propietario-roles")
+        invitado = self.crear_usuario(
+            "observador-roles",
+            first_name="Ana",
+            last_name="Ejemplo",
+        )
+        self.client.force_login(propietario)
+        self.client.post(
+            reverse("accounts:crear_espacio"),
+            {"nombre": "Roles compartidos"},
+        )
+        espacio = propietario.espacios_financieros.get(tipo=EspacioFinanciero.Tipo.GRUPAL)
+        self.assertEqual(
+            espacio.membresias.get(usuario=propietario).rol,
+            MembresiaEspacio.Rol.ADMINISTRADOR,
+        )
+        self.assertContains(self.client.get(reverse("dashboard")), "Administrador")
+
+        self.client.force_login(invitado)
+        self.client.post(
+            reverse("accounts:unirse_espacio"),
+            {"codigo": espacio.codigo_invitacion},
+        )
+        membresia = espacio.membresias.get(usuario=invitado)
+        self.assertEqual(membresia.rol, MembresiaEspacio.Rol.OBSERVADOR)
+        self.assertContains(self.client.get(reverse("dashboard")), "Observador")
+        self.assertEqual(
+            self.client.get(reverse("finanzas:movimiento_create")).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("finanzas:movimiento_create"), {}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(reverse("finanzas:movimiento_list")).status_code,
+            200,
+        )
+
+        self.client.force_login(propietario)
+        pagina_espacios = self.client.get(reverse("accounts:espacios"))
+        self.assertContains(pagina_espacios, "@observador-roles")
+        self.assertContains(pagina_espacios, "Ana Ejemplo")
+        self.assertContains(pagina_espacios, "Observador")
+        self.assertContains(pagina_espacios, "notification-count")
+        self.assertEqual(
+            NotificacionSistema.objects.filter(
+                usuario=propietario,
+                espacio=espacio,
+                leida_en__isnull=True,
+            ).count(),
+            1,
+        )
+        self.client.post(
+            reverse("accounts:cambiar_rol_membresia", args=[espacio.pk, membresia.pk]),
+            {"rol": MembresiaEspacio.Rol.MIEMBRO},
+        )
+        membresia.refresh_from_db()
+        self.assertEqual(membresia.rol, MembresiaEspacio.Rol.MIEMBRO)
+        respuesta_leidas = self.client.post(
+            reverse("accounts:marcar_notificaciones_leidas"),
+            {"next": reverse("accounts:espacios")},
+        )
+        self.assertRedirects(respuesta_leidas, reverse("accounts:espacios"))
+        self.assertEqual(
+            NotificacionSistema.objects.filter(
+                usuario=propietario,
+                espacio=espacio,
+                leida_en__isnull=True,
+            ).count(),
+            0,
+        )
+
+        self.client.force_login(invitado)
+        self.client.post(
+            reverse("accounts:seleccionar_espacio"),
+            {"espacio_id": espacio.pk},
+        )
+        self.assertContains(self.client.get(reverse("dashboard")), "Miembro")
+        self.assertEqual(
+            self.client.get(reverse("finanzas:movimiento_create")).status_code,
+            200,
+        )
+
+    def test_admin_account_role_badge_is_administrador_in_personal_space(self):
+        administrador = self.crear_usuario(
+            "administrador-insignia",
+            rol=Usuario.Rol.ADMIN,
+            is_staff=True,
+        )
+        self.client.force_login(administrador)
+        self.assertContains(self.client.get(reverse("dashboard")), "Administrador")
 
     def test_finance_lists_and_investment_details_are_scoped_to_the_active_space(self):
         propietario = self.crear_usuario("dueño")
@@ -403,9 +503,18 @@ class AccountsAndSpacesTests(TestCase):
             espacio=espacio,
             usuario=administrador,
             es_propietario=True,
+            rol=MembresiaEspacio.Rol.ADMINISTRADOR,
         )
-        MembresiaEspacio.objects.create(espacio=espacio, usuario=familiar)
-        MembresiaEspacio.objects.create(espacio=espacio, usuario=otro_miembro)
+        MembresiaEspacio.objects.create(
+            espacio=espacio,
+            usuario=familiar,
+            rol=MembresiaEspacio.Rol.MIEMBRO,
+        )
+        MembresiaEspacio.objects.create(
+            espacio=espacio,
+            usuario=otro_miembro,
+            rol=MembresiaEspacio.Rol.MIEMBRO,
+        )
         categoria = Categoria.objects.create(nombre="Gasto compartido", tipo=Categoria.Tipo.EGRESO)
         movimiento = self.crear_movimiento(administrador, espacio, categoria, "18.00")
         url_eliminacion = reverse("gastos:movimiento_delete", args=[movimiento.pk])

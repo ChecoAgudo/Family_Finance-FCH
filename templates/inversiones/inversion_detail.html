@@ -39,14 +39,16 @@
       {% empty %}
         <p class="empty-state">Sin gastos registrados.</p>
       {% endfor %}
-      <form method="post" action="{% url 'inversiones:gasto_create' inversion.pk %}" enctype="multipart/form-data" class="inline-form">
-        {% csrf_token %}
-        {% for field in gasto_form %}
-          {{ field|add_class:"form-control" }}
-          {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
-        {% endfor %}
-        <button type="submit" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Agregar gasto</button>
-      </form>
+      {% if puede_editar_espacio %}
+        <form method="post" action="{% url 'inversiones:gasto_create' inversion.pk %}" enctype="multipart/form-data" class="inline-form">
+          {% csrf_token %}
+          {% for field in gasto_form %}
+            {{ field|add_class:"form-control" }}
+            {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
+          {% endfor %}
+          <button type="submit" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Agregar gasto</button>
+        </form>
+      {% endif %}
     </section>
 
     <section class="surface detail-section">
@@ -59,14 +61,16 @@
       {% empty %}
         <p class="empty-state">Sin ventas registradas.</p>
       {% endfor %}
-      <form method="post" action="{% url 'inversiones:venta_create' inversion.pk %}" enctype="multipart/form-data" class="inline-form">
-        {% csrf_token %}
-        {% for field in venta_form %}
-          {{ field|add_class:"form-control" }}
-          {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
-        {% endfor %}
-        <button type="submit" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Agregar venta</button>
-      </form>
+      {% if puede_editar_espacio %}
+        <form method="post" action="{% url 'inversiones:venta_create' inversion.pk %}" enctype="multipart/form-data" class="inline-form">
+          {% csrf_token %}
+          {% for field in venta_form %}
+            {{ field|add_class:"form-control" }}
+            {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
+          {% endfor %}
+          <button type="submit" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Agregar venta</button>
+        </form>
+      {% endif %}
     </section>
   </div>
 </div>

@@ -17,5 +17,8 @@ def crear_espacio_personal(sender, instance, created, **kwargs):
     MembresiaEspacio.objects.get_or_create(
         espacio=espacio,
         usuario=instance,
-        defaults={"es_propietario": True},
+        defaults={
+            "es_propietario": True,
+            "rol": MembresiaEspacio.Rol.ADMINISTRADOR,
+        },
     )

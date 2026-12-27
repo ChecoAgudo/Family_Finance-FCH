@@ -11,6 +11,16 @@ urlpatterns = [
     path("espacios/crear/", views.crear_espacio_grupal, name="crear_espacio"),
     path("espacios/unirse/", views.unirse_a_espacio, name="unirse_espacio"),
     path("espacios/seleccionar/", views.seleccionar_espacio, name="seleccionar_espacio"),
+    path(
+        "espacios/<int:espacio_id>/miembros/<int:membresia_id>/rol/",
+        views.cambiar_rol_membresia,
+        name="cambiar_rol_membresia",
+    ),
+    path(
+        "notificaciones/marcar-leidas/",
+        views.marcar_notificaciones_leidas,
+        name="marcar_notificaciones_leidas",
+    ),
     path("administracion/usuarios/", views.administrar_cuentas, name="usuarios"),
     path(
         "administracion/usuarios/<int:pk>/estado/",

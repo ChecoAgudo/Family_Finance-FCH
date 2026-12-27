@@ -1,8 +1,10 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 
 from .models import Usuario
+from .space_utils import puede_editar_espacio
 
 
 class RolRequeridoMixin(LoginRequiredMixin, UserPassesTestMixin):
@@ -31,3 +33,12 @@ class SoloAdminMixin(RolRequeridoMixin):
 
 class FamiliarOAdminMixin(RolRequeridoMixin):
     roles_permitidos = [Usuario.Rol.ADMIN, Usuario.Rol.FAMILIAR]
+
+
+class EspacioEditableMixin:
+    def dispatch(self, request, *args, **kwargs):
+        if not puede_editar_espacio(request):
+            return HttpResponseForbidden(
+                "El rol Observador solo permite consultar la información del espacio."
+            )
+        return super().dispatch(request, *args, **kwargs)

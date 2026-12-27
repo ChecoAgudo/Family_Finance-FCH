@@ -11,11 +11,13 @@ from django.db import transaction
 from django.db.models import Sum
 from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
+from accounts.mixins import EspacioEditableMixin
+from accounts.notifications import notificar_miembros
 from accounts.space_utils import espacio_actual
 from family_finance.storage import private_media_url
 
@@ -112,7 +114,6 @@ class MovimientoListView(MovimientoTipoMixin, LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        espacio = espacio_actual(self.request)
         form = self.get_filtro_form()
         categorias = Categoria.objects.filter(tipo=self.tipo_movimiento).order_by("nombre")
         filtro_invalido = form.is_bound and not form.is_valid()
@@ -171,7 +172,6 @@ class MovimientoListView(MovimientoTipoMixin, LoginRequiredMixin, ListView):
         for acceso in accesos_periodo:
             acceso["seleccionado"] = periodo_activo == acceso["valor"]
 
-        ctx["actividad_movimientos"] = ActividadMovimiento.objects.filter(espacio=espacio)[:10]
         ctx["filtro_form"] = form
         ctx["filtros_categoria"] = filtros_categoria
         ctx["categoria_seleccionada"] = categoria_seleccionada
@@ -195,7 +195,12 @@ class MovimientoListView(MovimientoTipoMixin, LoginRequiredMixin, ListView):
         return ctx
 
 
-class MovimientoCreateView(MovimientoTipoMixin, LoginRequiredMixin, CreateView):
+class MovimientoCreateView(
+    MovimientoTipoMixin,
+    LoginRequiredMixin,
+    EspacioEditableMixin,
+    CreateView,
+):
     """Registra movimientos del tipo asignado a cada módulo."""
 
     model = Movimiento
@@ -203,6 +208,7 @@ class MovimientoCreateView(MovimientoTipoMixin, LoginRequiredMixin, CreateView):
     template_name = "finanzas/movimiento_form.html"
     success_url = reverse_lazy("finanzas:movimiento_list")
 
+    @transaction.atomic
     def form_valid(self, form):
         form.instance.usuario = self.request.user
         form.instance.espacio = espacio_actual(self.request)
@@ -210,10 +216,23 @@ class MovimientoCreateView(MovimientoTipoMixin, LoginRequiredMixin, CreateView):
             self.request,
             f"{self.etiqueta_movimiento.capitalize()} registrado correctamente.",
         )
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        detalle = _detalle_movimiento(self.object)
+        notificar_miembros(
+            self.object.espacio,
+            self.request.user,
+            f"{self.request.user.username} registró {self.etiqueta_movimiento}: {detalle}.",
+            reverse(f"{self.namespace_movimiento}:movimiento_list"),
+        )
+        return response
 
 
-class MovimientoUpdateView(MovimientoTipoMixin, LoginRequiredMixin, UpdateView):
+class MovimientoUpdateView(
+    MovimientoTipoMixin,
+    LoginRequiredMixin,
+    EspacioEditableMixin,
+    UpdateView,
+):
     """Un miembro puede editar movimientos del tipo y espacio activos."""
 
     model = Movimiento
@@ -245,6 +264,13 @@ class MovimientoUpdateView(MovimientoTipoMixin, LoginRequiredMixin, UpdateView):
                 accion=ActividadMovimiento.Accion.EDITADO,
                 actor=self.request.user.username,
                 detalle=_detalle_movimiento(self.object),
+            )
+            notificar_miembros(
+                self.object.espacio,
+                self.request.user,
+                f"{self.request.user.username} editó {self.etiqueta_movimiento}: "
+                f"{_detalle_movimiento(self.object)}.",
+                reverse(f"{self.namespace_movimiento}:movimiento_list"),
             )
         messages.success(
             self.request,
@@ -290,7 +316,12 @@ class MovimientoReceiptView(MovimientoTipoMixin, LoginRequiredMixin, View):
         return response
 
 
-class MovimientoDeleteView(MovimientoTipoMixin, LoginRequiredMixin, DeleteView):
+class MovimientoDeleteView(
+    MovimientoTipoMixin,
+    LoginRequiredMixin,
+    EspacioEditableMixin,
+    DeleteView,
+):
     """Un miembro puede eliminar movimientos del tipo y espacio activos."""
 
     model = Movimiento
@@ -299,13 +330,21 @@ class MovimientoDeleteView(MovimientoTipoMixin, LoginRequiredMixin, DeleteView):
 
     def form_valid(self, form):
         with transaction.atomic():
+            espacio = self.object.espacio
+            detalle = _detalle_movimiento(self.object)
             ActividadMovimiento.objects.create(
-                espacio=self.object.espacio,
+                espacio=espacio,
                 accion=ActividadMovimiento.Accion.ELIMINADO,
                 actor=self.request.user.username,
-                detalle=_detalle_movimiento(self.object),
+                detalle=detalle,
             )
             response = super().form_valid(form)
+            notificar_miembros(
+                espacio,
+                self.request.user,
+                f"{self.request.user.username} eliminó {self.etiqueta_movimiento}: {detalle}.",
+                reverse(f"{self.namespace_movimiento}:movimiento_list"),
+            )
         messages.success(self.request, f"{self.etiqueta_movimiento.capitalize()} eliminado.")
         return response
 

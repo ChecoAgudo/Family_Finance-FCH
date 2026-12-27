@@ -8,7 +8,6 @@
       <h1>Hola, {{ user.first_name|default:user.username }}</h1>
       <p>Finanzas del espacio: {{ espacio_actual.nombre }}</p>
     </div>
-    <span class="tag">{{ user.get_rol_display }}</span>
   </header>
 
   <section class="metric-grid" aria-label="Resumen de finanzas">
@@ -34,11 +33,13 @@
     </article>
   </section>
 
-  <div class="quick-actions" aria-label="Accesos rápidos">
-    <a href="{% url 'finanzas:movimiento_create' %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Registrar ingreso</a>
-    <a href="{% url 'gastos:movimiento_create' %}" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Registrar gasto</a>
-    <a href="{% url 'inversiones:inversion_create' %}" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Nuevo lote</a>
-  </div>
+  {% if puede_editar_espacio %}
+    <div class="quick-actions" aria-label="Accesos rápidos">
+      <a href="{% url 'finanzas:movimiento_create' %}" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Registrar ingreso</a>
+      <a href="{% url 'gastos:movimiento_create' %}" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Registrar gasto</a>
+      <a href="{% url 'inversiones:inversion_create' %}" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Nuevo lote</a>
+    </div>
+  {% endif %}
 
   <section class="dashboard-charts">
     <article class="chart-card">

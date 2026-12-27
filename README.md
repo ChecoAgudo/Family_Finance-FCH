@@ -67,9 +67,15 @@ Cloudinary — son solo variables de entorno, el código ya está listo.
 Cada cuenta nueva recibe un espacio personal privado. Los movimientos e inversiones
 pertenecen al espacio seleccionado, por lo que un usuario no ve las finanzas de otra
 persona. Los grupos comparten sus propios datos entre miembros
-que se unen con un código de invitación. El administrador puede desactivar cuentas;
-la operación conserva su historial financiero. El acceso con Google es opcional y
-requiere las credenciales OAuth del despliegue (ver `README_DEPLOY.md`).
+que se unen con un código de invitación y reciben inicialmente el rol **Observador**.
+El administrador del grupo puede consultar la lista de miembros y asignar los roles
+**Administrador**, **Miembro** u **Observador**: los observadores solo consultan los
+datos; los miembros pueden registrar, editar y eliminar operaciones; los
+administradores también controlan los roles. El icono global de notificaciones reúne
+los avisos de los grupos y la actividad reciente del espacio activo. El administrador
+de cuentas puede desactivar cuentas; la operación conserva su historial financiero.
+El acceso con Google es opcional y requiere las credenciales OAuth del despliegue
+(ver `README_DEPLOY.md`).
 
 ---
 
