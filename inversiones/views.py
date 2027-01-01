@@ -3,7 +3,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
-from django.views.generic import CreateView, DetailView, ListView
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from accounts.mixins import EspacioEditableMixin
 from accounts.notifications import notificar_miembros
@@ -46,6 +46,22 @@ class InversionCreateView(LoginRequiredMixin, EspacioEditableMixin, CreateView):
             reverse("inversiones:inversion_detail", args=[self.object.pk]),
         )
         return response
+
+
+class InversionUpdateView(LoginRequiredMixin, EspacioEditableMixin, UpdateView):
+    model = Inversion
+    form_class = InversionForm
+    template_name = "inversiones/inversion_form.html"
+
+    def get_queryset(self):
+        return super().get_queryset().filter(espacio=espacio_actual(self.request))
+
+    def form_valid(self, form):
+        messages.success(self.request, "Lote actualizado.")
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse("inversiones:inversion_detail", args=[self.object.pk])
 
 
 class InversionDetailView(LoginRequiredMixin, DetailView):
@@ -101,11 +117,19 @@ class VentaCreateView(LoginRequiredMixin, EspacioEditableMixin, CreateView):
 
     @transaction.atomic
     def form_valid(self, form):
-        form.instance.inversion = get_object_or_404(
-            Inversion,
+        inversion = get_object_or_404(
+            Inversion.objects.select_for_update(),
             pk=self.kwargs["inversion_id"],
             espacio=espacio_actual(self.request),
         )
+        form.instance.inversion = inversion
+        cantidad = form.cleaned_data["cantidad"]
+        if inversion.unidades_disponibles is not None and cantidad > inversion.unidades_disponibles:
+            form.add_error(
+                "cantidad",
+                f"Solo quedan {inversion.unidades_disponibles} unidades disponibles en este lote.",
+            )
+            return self.form_invalid(form)
         messages.success(self.request, "Venta registrada.")
         response = super().form_valid(form)
         notificar_miembros(
@@ -118,8 +142,23 @@ class VentaCreateView(LoginRequiredMixin, EspacioEditableMixin, CreateView):
         return response
 
     def form_invalid(self, form):
-        messages.error(self.request, "Revisa los datos de la venta.")
+        errors = " ".join(
+            error for error_list in form.errors.values() for error in error_list
+        )
+        messages.error(
+            self.request,
+            f"No se pudo registrar la venta. {errors or 'Revisa los datos ingresados.'}",
+        )
         return redirect("inversiones:inversion_detail", pk=self.kwargs["inversion_id"])
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["inversion"] = get_object_or_404(
+            Inversion,
+            pk=self.kwargs["inversion_id"],
+            espacio=espacio_actual(self.request),
+        )
+        return kwargs
 
     def get_success_url(self):
         return reverse("inversiones:inversion_detail", args=[self.kwargs["inversion_id"]])

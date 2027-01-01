@@ -9,7 +9,10 @@
       <h1>{{ inversion.nombre }}</h1>
       <p>Inicio: {{ inversion.fecha_compra|date:"d M Y" }}</p>
     </div>
-    <a href="{% url 'inversiones:inversion_list' %}" class="button-secondary">← Volver a inversiones</a>
+    <div class="page-header-actions">
+      {% if puede_editar_espacio %}<a href="{% url 'inversiones:inversion_update' inversion.pk %}" class="button-secondary">Editar lote</a>{% endif %}
+      <a href="{% url 'inversiones:inversion_list' %}" class="button-secondary">← Volver a inversiones</a>
+    </div>
   </header>
 
   <section class="surface">
@@ -25,6 +28,18 @@
     <div class="detail-grid detail-secondary">
       <div class="detail-stat"><small>Capital de reinversión</small><strong style="color: var(--blue-dark);">Bs. {{ inversion.capital_reinversion|floatformat:2 }}</strong></div>
       <div class="detail-stat"><small>Ganancia libre (al presupuesto familiar)</small><strong class="metric-positive">Bs. {{ inversion.ganancia_libre|floatformat:2 }}</strong></div>
+    </div>
+    <div class="inventory-summary">
+      <h2>Inventario del lote</h2>
+      {% if inversion.cantidad_adquirida is not None %}
+        <div class="detail-grid">
+          <div class="detail-stat"><small>Unidades compradas</small><strong>{{ inversion.cantidad_adquirida }}</strong></div>
+          <div class="detail-stat"><small>Unidades vendidas</small><strong>{{ inversion.unidades_vendidas }}</strong></div>
+          <div class="detail-stat"><small>Unidades disponibles</small><strong>{{ inversion.unidades_disponibles }}</strong></div>
+        </div>
+      {% else %}
+        <p class="empty-state">Este lote es anterior al control de inventario. Edita el lote para registrar sus unidades compradas.</p>
+      {% endif %}
     </div>
   </section>
 
@@ -43,7 +58,11 @@
         <form method="post" action="{% url 'inversiones:gasto_create' inversion.pk %}" enctype="multipart/form-data" class="inline-form">
           {% csrf_token %}
           {% for field in gasto_form %}
-            {{ field|add_class:"form-control" }}
+            <div>
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field|add_class:"form-control" }}
+              {% if field.help_text %}<small class="form-help">{{ field.help_text }}</small>{% endif %}
+            </div>
             {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
           {% endfor %}
           <button type="submit" class="button-secondary"><span class="action-icon action-icon--add" aria-hidden="true"></span>Agregar gasto</button>
@@ -55,8 +74,15 @@
       <div class="section-heading"><div><h2>Ventas</h2><p>Ingresos de este lote</p></div></div>
       {% for v in inversion.ventas.all %}
         <div class="detail-record">
-          <span>{{ v.cliente|default:"s/n" }} <span style="color: var(--muted);">({{ v.fecha|date:"d M Y" }})</span></span>
-          <strong>Bs. {{ v.monto|floatformat:2 }} ×{{ v.cantidad }}</strong>
+          <span>
+            {{ v.vendedor|default:"Vendedor no registrado" }}
+            {% if v.cliente %} · Cliente: {{ v.cliente }}{% endif %}
+            <span style="color: var(--muted);">({{ v.fecha|date:"d M Y" }})</span>
+          </span>
+          <strong>
+            {% if v.precio_unitario %}Bs. {{ v.precio_unitario|floatformat:2 }} c/u × {{ v.cantidad }} = {% endif %}
+            Bs. {{ v.monto|floatformat:2 }}
+          </strong>
         </div>
       {% empty %}
         <p class="empty-state">Sin ventas registradas.</p>
@@ -65,7 +91,11 @@
         <form method="post" action="{% url 'inversiones:venta_create' inversion.pk %}" enctype="multipart/form-data" class="inline-form">
           {% csrf_token %}
           {% for field in venta_form %}
-            {{ field|add_class:"form-control" }}
+            <div>
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field|add_class:"form-control" }}
+              {% if field.help_text %}<small class="form-help">{{ field.help_text }}</small>{% endif %}
+            </div>
             {% if field.errors %}<p class="field-error">{{ field.errors.0 }}</p>{% endif %}
           {% endfor %}
           <button type="submit" class="button"><span class="action-icon action-icon--add" aria-hidden="true"></span>Agregar venta</button>

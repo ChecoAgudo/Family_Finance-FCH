@@ -17,6 +17,7 @@ class Inversion(models.Model):
     nombre = models.CharField(max_length=120, help_text="Ej. 'Lote de ropa - Noviembre 2026'")
     descripcion = models.TextField(blank=True)
     capital_invertido = models.DecimalField(max_digits=12, decimal_places=2)
+    cantidad_adquirida = models.PositiveIntegerField(null=True, blank=True)
     fecha_compra = models.DateField()
     responsable = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="inversiones"
@@ -47,6 +48,16 @@ class Inversion(models.Model):
     @property
     def ingresos_ventas_total(self) -> Decimal:
         return self.ventas.aggregate(t=Sum("monto"))["t"] or Decimal("0.00")
+
+    @property
+    def unidades_vendidas(self) -> int:
+        return self.ventas.aggregate(t=Sum("cantidad"))["t"] or 0
+
+    @property
+    def unidades_disponibles(self) -> int | None:
+        if self.cantidad_adquirida is None:
+            return None
+        return max(self.cantidad_adquirida - self.unidades_vendidas, 0)
 
     @property
     def ganancia_neta(self) -> Decimal:
@@ -106,7 +117,9 @@ class Venta(models.Model):
     """Venta individual realizada dentro de un lote de inversión."""
 
     inversion = models.ForeignKey(Inversion, on_delete=models.CASCADE, related_name="ventas")
+    vendedor = models.CharField(max_length=120, blank=True)
     cliente = models.CharField(max_length=120, blank=True)
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     monto = models.DecimalField(max_digits=10, decimal_places=2)
     cantidad = models.PositiveIntegerField(default=1)
     fecha = models.DateField()
